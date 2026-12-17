@@ -29,7 +29,7 @@ export function BrandMark({ size = 'md', className }: BrandMarkProps) {
 			alt=""
 			width={pixels[size]}
 			height={pixels[size]}
-			priority
+			preload
 			className={cn('shrink-0 object-contain', sizes[size], className)}
 		/>
 	);
