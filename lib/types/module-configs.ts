@@ -228,6 +228,7 @@ export type ScheduledMessage = {
 	channelId: string | null;
 	kind: ScheduleKind;
 	runAt: string;
+	originalRunAt?: string | null;
 	days: Weekday[];
 	timeOfDay: string;
 	enabled: boolean;

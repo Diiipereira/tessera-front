@@ -102,7 +102,7 @@ describe('toScheduledConfig', () => {
 	it('trims a one-off date down to what the date input takes', () => {
 		const once = page([dto({ kind: 'once', runAt: '2026-09-05T12:00:00.000Z', days: [] })]);
 
-		expect(toScheduledConfig(state(), once).messages[0]?.runAt).toBe('2026-09-05T12:00');
+		expect(toScheduledConfig(state(), once).messages[0]?.runAt).toBe('2026-09-05T09:00');
 	});
 
 	it('leaves a recurring message with no date in the input', () => {
@@ -116,9 +116,29 @@ describe('toScheduledConfig', () => {
 	});
 });
 
+const payload = (
+	messages: Parameters<typeof toSchedulePayload>[0]
+): ReturnType<typeof toSchedulePayload> => toSchedulePayload(messages, 'America/Sao_Paulo');
+
 describe('toSchedulePayload', () => {
+	it('preserves the original instant, including seconds and the previous local day', () => {
+		const original = '2027-01-11T01:02:42.125Z';
+		const config = toScheduledConfig(state(), page([dto({ kind: 'once', runAt: original })]));
+		expect(config.messages[0]?.runAt).toBe('2027-01-10T22:02');
+		expect(toSchedulePayload(config.messages, config.timezone)[0]?.runAt).toBe(original);
+	});
+
+	it.each(['2027-11-07T01:30', '2027-03-14T02:30'])(
+		'rejects an ambiguous or nonexistent local time %s',
+		(runAt) => {
+			expect(() =>
+				toSchedulePayload([message({ kind: 'once', runAt })], 'America/New_York')
+			).toThrow(RangeError);
+		}
+	);
+
 	it('sends the message the screen holds', () => {
-		expect(toSchedulePayload([message()])[0]).toMatchObject({
+		expect(payload([message()])[0]).toMatchObject({
 			id: MESSAGE_UUID,
 			name: 'Daily standup',
 			channelId: CHANNEL,
@@ -129,78 +149,74 @@ describe('toSchedulePayload', () => {
 	});
 
 	it('sends no id for a message this browser just invented', () => {
-		expect(toSchedulePayload([message({ id: 'sm_new' })])[0]?.id).toBeNull();
+		expect(payload([message({ id: 'sm_new' })])[0]?.id).toBeNull();
 	});
 
 	it('trims the name it sends', () => {
-		expect(toSchedulePayload([message({ name: '  Daily  ' })])[0]?.name).toBe('Daily');
+		expect(payload([message({ name: '  Daily  ' })])[0]?.name).toBe('Daily');
 	});
 
 	it('never sends a name longer than the API takes', () => {
 		expect(
-			toSchedulePayload([message({ name: 'a'.repeat(MAX_SCHEDULED_NAME_LENGTH + 20) })])[0]?.name
+			payload([message({ name: 'a'.repeat(MAX_SCHEDULED_NAME_LENGTH + 20) })])[0]?.name
 		).toHaveLength(MAX_SCHEDULED_NAME_LENGTH);
 	});
 
 	it('leaves out a message that never got a name, since the API would refuse it', () => {
-		expect(toSchedulePayload([message(), message({ id: 'sm_2', name: '  ' })])).toHaveLength(1);
+		expect(payload([message(), message({ id: 'sm_2', name: '  ' })])).toHaveLength(1);
 	});
 
 	it('leaves out a message with nowhere to post it', () => {
-		expect(toSchedulePayload([message({ channelId: null })])).toHaveLength(0);
+		expect(payload([message({ channelId: null })])).toHaveLength(0);
 	});
 
 	it('leaves out a message with nothing to say', () => {
 		const empty = message();
 
-		expect(
-			toSchedulePayload([{ ...empty, message: { ...empty.message, text: '   ' } }])
-		).toHaveLength(0);
+		expect(payload([{ ...empty, message: { ...empty.message, text: '   ' } }])).toHaveLength(0);
 	});
 
 	it('keeps a message that says nothing in words but carries an embed', () => {
 		const embedded = message();
 
 		expect(
-			toSchedulePayload([
-				{ ...embedded, message: { ...embedded.message, mode: 'embed', text: '' } }
-			])
+			payload([{ ...embedded, message: { ...embedded.message, mode: 'embed', text: '' } }])
 		).toHaveLength(1);
 	});
 
 	it('leaves out a repeat that lands on no day', () => {
-		expect(toSchedulePayload([message({ days: [] })])).toHaveLength(0);
+		expect(payload([message({ days: [] })])).toHaveLength(0);
 	});
 
 	it('leaves out a single run with no date', () => {
-		expect(toSchedulePayload([message({ kind: 'once', runAt: '' })])).toHaveLength(0);
+		expect(payload([message({ kind: 'once', runAt: '' })])).toHaveLength(0);
 	});
 
 	it('sends a one-off date as a moment the API can read', () => {
 		const once = message({ kind: 'once', runAt: '2026-09-05T12:00' });
 
-		expect(toSchedulePayload([once])[0]?.runAt).toBe(new Date('2026-09-05T12:00').toISOString());
+		expect(payload([once])[0]?.runAt).toBe('2026-09-05T15:00:00.000Z');
 	});
 
 	it('sends no date for a recurring message', () => {
-		expect(toSchedulePayload([message()])[0]?.runAt).toBeNull();
+		expect(payload([message()])[0]?.runAt).toBeNull();
 	});
 
 	it('sends no days for a single run', () => {
 		const once = message({ kind: 'once', runAt: '2026-09-05T12:00', days: ['mon'] });
 
-		expect(toSchedulePayload([once])[0]?.days).toEqual([]);
+		expect(payload([once])[0]?.days).toEqual([]);
 	});
 
 	it('sends an empty embed for a message written as plain text', () => {
-		expect(toSchedulePayload([message()])[0]?.embed).toEqual({});
+		expect(payload([message()])[0]?.embed).toEqual({});
 	});
 
 	it('sends the embed for a message written as an embed', () => {
 		const embedded = message();
 
 		expect(
-			toSchedulePayload([
+			payload([
 				{
 					...embedded,
 					message: {
@@ -218,11 +234,11 @@ describe('toSchedulePayload', () => {
 			message({ id: `sm_${String(index)}`, name: `Message ${String(index)}` })
 		);
 
-		expect(toSchedulePayload(many)).toHaveLength(MAX_SCHEDULED_MESSAGES);
+		expect(payload(many)).toHaveLength(MAX_SCHEDULED_MESSAGES);
 	});
 
 	it('keeps a message the guild switched off, since off is not deleted', () => {
-		expect(toSchedulePayload([message({ enabled: false })])[0]?.enabled).toBe(false);
+		expect(payload([message({ enabled: false })])[0]?.enabled).toBe(false);
 	});
 });
 

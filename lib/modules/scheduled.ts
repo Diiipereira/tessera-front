@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill';
 import type { GuildModuleStateDto } from '@/lib/api-url';
 import type { ChannelKind } from '@/lib/types/discord';
 import type {
@@ -65,18 +66,36 @@ export function scheduledVariables(guildName: string): MessageVariable[] {
 
 export const isSavedId = (id: string): boolean => UUID.test(id);
 
-const localInput = (iso: string | null): string => (iso === null ? '' : iso.slice(0, 16));
+function localInput(iso: string | null, timezone: string): string {
+	return iso === null
+		? ''
+		: Temporal.Instant.from(iso)
+				.toZonedDateTimeISO(timezone)
+				.toPlainDateTime()
+				.toString({ smallestUnit: 'minute' });
+}
+
+function onceInstant(message: ScheduledMessage, timezone: string): string {
+	const original = message.originalRunAt;
+	if (original && localInput(original, timezone) === message.runAt) return original;
+	return Temporal.PlainDateTime.from(message.runAt)
+		.toZonedDateTime(timezone, { disambiguation: 'reject' })
+		.toInstant()
+		.toString({ smallestUnit: 'millisecond' });
+}
 
 export function toScheduledMessage(
 	dto: ScheduledMessageDto,
-	defaultColor?: string
+	defaultColor?: string,
+	timezone = dto.timezone
 ): ScheduledMessage {
 	return {
 		id: dto.id,
 		name: dto.name,
 		channelId: dto.channelId,
 		kind: dto.kind,
-		runAt: localInput(dto.runAt),
+		runAt: localInput(dto.runAt, timezone),
+		originalRunAt: dto.runAt,
 		days: dto.days,
 		timeOfDay: dto.timeOfDay,
 		enabled: dto.enabled,
@@ -100,7 +119,9 @@ export function toScheduledConfig(
 		timezone: page.timezone,
 		revision: page.revision,
 		knownIds: page.messages.map((message) => message.id),
-		messages: page.messages.map((message) => toScheduledMessage(message, defaultColor))
+		messages: page.messages.map((message) =>
+			toScheduledMessage(message, defaultColor, page.timezone)
+		)
 	};
 }
 
@@ -136,7 +157,8 @@ export const sendable = (message: ScheduledMessage): boolean =>
 	(message.kind === 'once' ? message.runAt !== '' : message.days.length > 0);
 
 export function toSchedulePayload(
-	messages: readonly ScheduledMessage[]
+	messages: readonly ScheduledMessage[],
+	timezone: string
 ): ScheduledMessagePayload[] {
 	return messages
 		.filter(sendable)
@@ -146,7 +168,7 @@ export function toSchedulePayload(
 			name: message.name.trim().slice(0, MAX_SCHEDULED_NAME_LENGTH),
 			channelId: message.channelId,
 			kind: message.kind,
-			runAt: message.kind === 'once' ? new Date(message.runAt).toISOString() : null,
+			runAt: message.kind === 'once' ? onceInstant(message, timezone) : null,
 			days: message.kind === 'recurring' ? message.days : [],
 			timeOfDay: message.timeOfDay,
 			enabled: message.enabled,

@@ -82,6 +82,15 @@ export function ScheduledScreen({
 					}
 				};
 			}
+			let messages: ReturnType<typeof toSchedulePayload>;
+			try {
+				messages = toSchedulePayload(next.messages, next.timezone);
+			} catch {
+				return {
+					status: 'error',
+					failure: { code: 'INVALID_SCHEDULE', fallback: 'Invalid or ambiguous schedule time' }
+				};
+			}
 			const removedIds = next.knownIds.filter(
 				(id) => !next.messages.some((message) => message.id === id)
 			);
@@ -106,12 +115,7 @@ export function ScheduledScreen({
 				};
 			}
 
-			const written = await saveScheduled(
-				guildId,
-				toSchedulePayload(next.messages),
-				next.revision,
-				removedIds
-			);
+			const written = await saveScheduled(guildId, messages, next.revision, removedIds);
 
 			if (written.status === 'error') {
 				if (written.failure.code !== 'CONFIG_CONFLICT') return written;
