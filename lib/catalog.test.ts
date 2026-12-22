@@ -1,35 +1,42 @@
-import { describe, expect, it } from 'vitest';
-import { describeCommand, nameModule } from './catalog';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadCommandCatalog, loadModuleCatalog } from './catalog';
 
-const registry = (known: Record<string, string>) =>
-	Object.assign((key: string) => known[key] ?? '', {
-		has: (key: string) => key in known
+vi.mock('next/cache', () => ({ unstable_cache: (loader: unknown) => loader }));
+
+describe('public catalog responses', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('preserves a legitimate empty catalog', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ commands: [] })));
+		await expect(loadCommandCatalog()).resolves.toEqual({ status: 'ok', items: [] });
 	});
 
-describe('describeCommand', () => {
-	it('reads the description the dictionary carries', () => {
-		const known = registry({ 'commands.ping.description': 'Check that the bot is up' });
-
-		expect(describeCommand(known, 'ping')).toBe('Check that the bot is up');
+	it.each([
+		new Response(null, { status: 503 }),
+		new Response('invalid JSON', { status: 200 }),
+		Response.json({ commands: null }),
+		Response.json({ commands: [{ module: 'welcome' }] })
+	])('treats a failed or incompatible catalog as unavailable', async (response) => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+		await expect(loadCommandCatalog()).resolves.toEqual({ status: 'unavailable' });
 	});
 
-	it('keeps the page up when the bot publishes a command the docs have no words for', () => {
-		expect(describeCommand(registry({}), 'ping')).toBe('—');
-	});
-
-	it('still lists the command, because the bot really does publish it', () => {
-		expect(describeCommand(registry({}), 'ping')).not.toBe('');
-	});
-});
-
-describe('nameModule', () => {
-	it('names the module the way the dictionary does', () => {
-		const known = registry({ 'modules.levels.label': 'Níveis' });
-
-		expect(nameModule(known, 'levels')).toBe('Níveis');
-	});
-
-	it('falls back to the key rather than taking the page down with it', () => {
-		expect(nameModule(registry({}), 'levels')).toBe('levels');
+	it('can read modules after a transport failure', async () => {
+		const exampleModule = {
+			key: 'welcome',
+			category: 'community',
+			i18nLabel: 'label',
+			i18nDescription: 'description',
+			fields: []
+		};
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'))
+				.mockResolvedValueOnce(Response.json({ modules: [exampleModule] }))
+		);
+		await expect(loadModuleCatalog()).resolves.toEqual({ status: 'unavailable' });
+		await expect(loadModuleCatalog()).resolves.toEqual({ status: 'ok', items: [exampleModule] });
 	});
 });

@@ -32,7 +32,10 @@ async function failureReason(response: Response): Promise<Failure> {
 	}
 }
 
-export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
+export async function apiGet<T>(
+	path: string,
+	isExpected?: (value: unknown) => value is T
+): Promise<ApiResult<T>> {
 	const jar = await cookies();
 	const session = jar.get(SESSION_COOKIE);
 
@@ -43,7 +46,9 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
 	try {
 		response = await fetch(`${apiBaseUrl()}${path}`, {
 			headers: { cookie: `${SESSION_COOKIE}=${session.value}` },
-			cache: 'no-store'
+			cache: 'no-store',
+			signal: AbortSignal.timeout(8_000),
+			redirect: 'error'
 		});
 	} catch (error) {
 		return {
@@ -64,5 +69,15 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
 		};
 	}
 
-	return { status: 'ok', data: (await response.json()) as T };
+	const data: unknown = await response.json().catch(() => null);
+	if (data === null || typeof data !== 'object' || (isExpected && !isExpected(data))) {
+		return {
+			status: 'unreachable',
+			answered: true,
+			reason: 'The API returned an invalid response',
+			code: 'BAD_GATEWAY',
+			httpStatus: 502
+		};
+	}
+	return { status: 'ok', data: data as T };
 }

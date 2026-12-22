@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { commandsOf, describeCommand, loadCommandCatalog, nameModule } from '@/lib/catalog';
 
+import { CatalogUnavailable } from './CatalogUnavailable';
+
 const cellHead = 'px-4 py-2.5 text-left font-mono text-overline text-text-muted uppercase';
 const cellBody = 'px-4 py-3 align-top text-body-sm text-text';
 
@@ -11,15 +13,17 @@ export async function DocsCommands({ module }: { module?: string }) {
 		loadCommandCatalog()
 	]);
 
-	if (catalog.length === 0) {
-		return <p className="text-body text-text">{docs('catalogUnavailable')}</p>;
-	}
+	if (catalog.status === 'unavailable') return <CatalogUnavailable />;
 
-	const commands = module === undefined ? catalog : commandsOf(catalog, module);
+	const commands = module === undefined ? catalog.items : commandsOf(catalog.items, module);
 	const withModule = module === undefined;
 
 	if (commands.length === 0) {
-		return <p className="text-body text-text">{docs('noCommandsForModule')}</p>;
+		return (
+			<p className="text-body text-text">
+				{docs(module === undefined ? 'noCommands' : 'noCommandsForModule')}
+			</p>
+		);
 	}
 
 	return (

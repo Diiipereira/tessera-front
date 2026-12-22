@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { apiBaseUrl, type AuthenticatedUserDto } from '@/lib/api-url';
+import { apiBaseUrl } from '@/lib/api-url';
+import { isSessionIdentity } from '@/lib/session-response';
 import { toSessionUser } from '@/lib/guild-presentation';
 import { readSignedInHint } from '@/lib/session-hint';
 import type { SessionUser } from '@/lib/types/session';
@@ -27,16 +28,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		if (!hinted) return;
 
-		let cancelled = false;
+		const controller = new AbortController();
+		const cancelled = (): boolean => controller.signal.aborted;
 
 		async function resolve() {
 			try {
 				const response = await fetch(`${apiBaseUrl()}/auth/me`, {
 					credentials: 'include',
-					cache: 'no-store'
+					cache: 'no-store',
+					signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
+					redirect: 'error'
 				});
 
-				if (cancelled) return;
+				if (cancelled()) return;
 
 				if (response.status === 401) {
 					setResolved({ outcome: 'anonymous' });
@@ -48,19 +52,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 					return;
 				}
 
-				setResolved({
-					outcome: 'signed-in',
-					user: toSessionUser((await response.json()) as AuthenticatedUserDto)
-				});
+				const data: unknown = await response.json();
+				if (cancelled()) return;
+				setResolved(
+					isSessionIdentity(data)
+						? { outcome: 'signed-in', user: toSessionUser(data) }
+						: { outcome: 'unreachable' }
+				);
 			} catch {
-				if (!cancelled) setResolved({ outcome: 'unreachable' });
+				if (!cancelled()) setResolved({ outcome: 'unreachable' });
 			}
 		}
 
 		void resolve();
 
 		return () => {
-			cancelled = true;
+			controller.abort();
 		};
 	}, [hinted]);
 

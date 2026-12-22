@@ -1,12 +1,14 @@
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { toAccountSessions, type SessionSummaryDto } from '@/lib/account';
 import { apiGet } from '@/lib/api';
 import type { AuthenticatedUserDto } from '@/lib/api-url';
-import { loadGuilds, resolveGuild } from '@/lib/guild-access';
+import { ApiUnreachableError, loadGuilds, resolveGuild } from '@/lib/guild-access';
 import { toSessionUser } from '@/lib/guild-presentation';
-import { mockAccountPreferences, mockBotOnline, mockPlan, mockUser } from '@/lib/mock';
+import { isSessionIdentity, isSessionList } from '@/lib/session-response';
+import { mockAccountPreferences, mockBotOnline, mockPlan } from '@/lib/mock';
 
 export default async function GuildLayout({
 	children,
@@ -19,20 +21,27 @@ export default async function GuildLayout({
 	const [guild, directory, meResult, sessions, common] = await Promise.all([
 		resolveGuild(guildId),
 		loadGuilds(),
-		apiGet<AuthenticatedUserDto>('/auth/me'),
-		apiGet<SessionSummaryDto[]>('/auth/sessions'),
+		apiGet<AuthenticatedUserDto>('/auth/me', isSessionIdentity),
+		apiGet<SessionSummaryDto[]>('/auth/sessions', isSessionList),
 		getTranslations('common')
 	]);
+
+	if (meResult.status === 'unauthenticated' || sessions.status === 'unauthenticated')
+		redirect('/login');
+	if (meResult.status === 'unreachable')
+		throw new ApiUnreachableError(meResult.reason, meResult.answered, meResult.code ?? null);
+	if (sessions.status === 'unreachable')
+		throw new ApiUnreachableError(sessions.reason, sessions.answered, sessions.code ?? null);
 
 	return (
 		<AppShell
 			guild={guild}
 			guilds={directory.managed}
-			user={meResult.status === 'ok' ? toSessionUser(meResult.data) : mockUser}
+			user={toSessionUser(meResult.data)}
 			plan={mockPlan}
 			botOnline={mockBotOnline}
 			preferences={mockAccountPreferences}
-			sessions={sessions.status === 'ok' ? toAccountSessions(sessions.data, common('unknown')) : []}
+			sessions={toAccountSessions(sessions.data, common('unknown'))}
 			now={new Date().toISOString()}
 		>
 			{children}

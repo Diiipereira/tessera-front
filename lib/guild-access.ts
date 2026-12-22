@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiGet } from '@/lib/api';
 import type { GuildListDto } from '@/lib/api-url';
+import { isGuildDirectory } from '@/lib/session-response';
 import { toGuild } from '@/lib/guild-presentation';
 import type { Guild } from '@/lib/types/guild';
 
@@ -25,7 +26,7 @@ export class ApiUnreachableError extends Error {
 }
 
 export const loadGuilds = cache(async (): Promise<GuildDirectory> => {
-	const result = await apiGet<GuildListDto>('/guilds');
+	const result = await apiGet<GuildListDto>('/guilds', isGuildDirectory);
 
 	if (result.status === 'unauthenticated') redirect('/login');
 	if (result.status === 'unreachable')

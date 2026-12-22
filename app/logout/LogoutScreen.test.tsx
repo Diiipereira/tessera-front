@@ -1,4 +1,5 @@
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { StrictMode, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enUS from '@/messages/en-US.json';
@@ -8,21 +9,18 @@ import { LogoutScreen } from './LogoutScreen';
 const renderLogout = (wrapper: (node: ReactNode) => ReactNode = (node) => node) =>
 	render(<Translated>{wrapper(<LogoutScreen />)}</Translated>);
 
-const push = vi.fn();
+const replace = vi.fn();
+const refresh = vi.fn();
 const success = vi.fn();
-const failure = vi.fn();
 
 vi.mock('next/navigation', () => ({
-	useRouter: () => ({ push })
+	useRouter: () => ({ replace, refresh })
 }));
 
 vi.mock('sonner', () => ({
 	toast: {
 		success: (message: string, data?: { id?: string }) => {
 			success(message, data);
-		},
-		error: (message: string, data?: { id?: string }) => {
-			failure(message, data);
 		}
 	}
 }));
@@ -31,9 +29,9 @@ const fetchMock = vi.fn();
 
 describe('LogoutScreen', () => {
 	beforeEach(() => {
-		push.mockClear();
+		replace.mockClear();
+		refresh.mockClear();
 		success.mockClear();
-		failure.mockClear();
 		fetchMock.mockReset();
 		fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 		vi.stubGlobal('fetch', fetchMock);
@@ -57,25 +55,33 @@ describe('LogoutScreen', () => {
 		renderLogout();
 
 		await waitFor(() => {
-			expect(push).toHaveBeenCalledWith('/');
+			expect(replace).toHaveBeenCalledWith('/');
 		});
 
 		expect(success).toHaveBeenCalled();
 	});
 
-	it('still sends the user home when the API is unreachable, and says so', async () => {
+	it.each([401, 403, 503])(
+		'offers a retry after HTTP %s without confirming logout',
+		async (status) => {
+			fetchMock.mockResolvedValueOnce(new Response(null, { status }));
+			renderLogout();
+			expect(await screen.findByRole('alert')).toHaveTextContent(enUS.auth.logoutFailed);
+			expect(replace).not.toHaveBeenCalled();
+			expect(success).not.toHaveBeenCalled();
+			await userEvent.click(screen.getByRole('button', { name: enUS.auth.tryAgain }));
+			await waitFor(() => {
+				expect(replace).toHaveBeenCalledWith('/');
+			});
+			expect(refresh).toHaveBeenCalled();
+		}
+	);
+
+	it('leaves the session unconfirmed when there is a transport error', async () => {
 		fetchMock.mockRejectedValue(new Error('connection refused'));
-
 		renderLogout();
-
-		await waitFor(() => {
-			expect(push).toHaveBeenCalledWith('/');
-		});
-
-		expect(failure).toHaveBeenCalledWith(enUS.auth.signedOutLocal, {
-			id: expect.any(String) as string,
-			description: enUS.auth.signedOutLocalHint
-		});
+		expect(await screen.findByRole('alert')).toHaveTextContent(enUS.auth.logoutFailed);
+		expect(replace).not.toHaveBeenCalled();
 		expect(success).not.toHaveBeenCalled();
 	});
 
@@ -83,7 +89,7 @@ describe('LogoutScreen', () => {
 		renderLogout((node) => <StrictMode>{node}</StrictMode>);
 
 		await waitFor(() => {
-			expect(push).toHaveBeenCalledWith('/');
+			expect(replace).toHaveBeenCalledWith('/');
 		});
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -475,6 +475,7 @@
 		"defaultOn": "on",
 		"defaultOff": "off",
 		"noFields": "This module has nothing to configure — it is on or off.",
+		"noCommands": "No commands are available.",
 		"noCommandsForModule": "This module has no slash commands of its own.",
 		"catalogUnavailable": "The reference could not be loaded. Reload the page in a moment.",
 		"noModule": "Every server"
@@ -492,9 +493,8 @@
 		"signingOut": "Signing out",
 		"signingOutBody": "Signing you out…",
 		"signedOut": "Signed out",
+		"logoutFailed": "We couldn’t confirm that you signed out. Try again.",
 		"signedOutHint": "You can sign back in with Discord any time.",
-		"signedOutLocal": "Signed out locally",
-		"signedOutLocalHint": "The API did not answer, so the session may still be open on the server.",
 		"errors": {
 			"access_denied": {
 				"title": "You declined the Discord prompt",

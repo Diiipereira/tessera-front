@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { fieldsOf, loadModuleCatalog, type CatalogField } from '@/lib/catalog';
 
+import { CatalogUnavailable } from './CatalogUnavailable';
+
 const cellHead = 'px-4 py-2.5 text-left font-mono text-overline text-text-muted uppercase';
 const cellBody = 'px-4 py-3 align-top text-body-sm text-text';
 
@@ -28,10 +30,9 @@ export async function DocsFields({ module }: { module: string }) {
 		loadModuleCatalog()
 	]);
 
-	if (catalog.length === 0)
-		return <p className="text-body text-text">{docs('catalogUnavailable')}</p>;
+	if (catalog.status === 'unavailable') return <CatalogUnavailable />;
 
-	const fields = fieldsOf(catalog, module);
+	const fields = fieldsOf(catalog.items, module);
 
 	if (fields.length === 0) return <p className="text-body text-text">{docs('noFields')}</p>;
 

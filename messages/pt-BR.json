@@ -475,6 +475,7 @@
 		"defaultOn": "ligado",
 		"defaultOff": "desligado",
 		"noFields": "Este módulo não tem nada para configurar — ele liga ou desliga.",
+		"noCommands": "Nenhum comando está disponível.",
 		"noCommandsForModule": "Este módulo não tem comandos de barra próprios.",
 		"catalogUnavailable": "Não deu para carregar a referência. Recarregue a página daqui a pouco.",
 		"noModule": "Todo servidor"
@@ -492,9 +493,8 @@
 		"signingOut": "Saindo",
 		"signingOutBody": "Encerrando sua sessão…",
 		"signedOut": "Você saiu",
+		"logoutFailed": "Não conseguimos confirmar a saída. Tente novamente.",
 		"signedOutHint": "Você pode entrar de novo com o Discord quando quiser.",
-		"signedOutLocal": "Você saiu só neste navegador",
-		"signedOutLocalHint": "A API não respondeu, então a sessão pode continuar aberta no servidor.",
 		"errors": {
 			"access_denied": {
 				"title": "Você recusou o pedido do Discord",
