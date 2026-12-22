@@ -45,7 +45,7 @@ import type {
 import { cn } from '@/lib/utils/cn';
 import { newId } from '@/lib/utils/id';
 import { formatCount } from '@/lib/utils/format';
-import { useApiFailure } from '@/lib/hooks/useApiFailure';
+import { useApiFailure, useThrownFailure } from '@/lib/hooks/useApiFailure';
 
 const KIND_VARIANTS: Record<TransactionKind, BadgeVariant> = {
 	daily: 'success',
@@ -151,7 +151,8 @@ export function EconomyScreen({
 		[guildId]
 	);
 
-	const form = useConfigDraft<EconomyConfig>(config, { save });
+	const explain = useThrownFailure();
+	const form = useConfigDraft<EconomyConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 
 	const [editing, setEditing] = useState<ShopItem | null>(null);
@@ -198,6 +199,7 @@ export function EconomyScreen({
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="economy"
 			icon={Coins}
 			title={t('title')}
@@ -213,9 +215,12 @@ export function EconomyScreen({
 					state={form.state}
 					onDiscard={form.discard}
 					onSave={() => {
-						void form.save().then(() => {
-							toast.success(t('saved'));
-						});
+						void form
+							.save()
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
+							})
+							.catch((error: unknown) => toast.error(explain(error)));
 					}}
 					onResolveConflict={form.resolveConflict}
 				/>

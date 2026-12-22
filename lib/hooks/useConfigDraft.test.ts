@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { deepEqual, useConfigDraft, type SaveOutcome, type SaveState } from './useConfigDraft';
 
 type Config = {
@@ -170,6 +170,56 @@ describe('useConfigDraft', () => {
 		});
 
 		expect(result.current.state).toBe('idle');
+	});
+
+	it('keeps edits made after submission and applies server normalization to untouched fields', async () => {
+		let release: (outcome: SaveOutcome<Config>) => void = () => undefined;
+		const save = vi.fn(
+			() =>
+				new Promise<SaveOutcome<Config>>((resolve) => {
+					release = resolve;
+				})
+		);
+		const { result } = renderHook(() => useConfigDraft(initial, { save }));
+		let pending: Promise<SaveState>;
+		act(() => {
+			pending = result.current.save();
+		});
+		act(() => {
+			result.current.set('message', { mode: 'text', text: 'later' });
+		});
+		await expect(result.current.save()).resolves.toBe('saving');
+		await act(async () => {
+			release({
+				status: 'saved',
+				saved: { ...initial, message: { mode: 'normalized', text: 'hi' } }
+			});
+			await pending;
+		});
+		expect(save).toHaveBeenCalledTimes(1);
+		expect(result.current.draft.message).toEqual({ mode: 'normalized', text: 'later' });
+		expect(result.current.dirty).toBe(true);
+	});
+
+	it('unlocks a collection form and keeps its submitted draft when the write rejects', async () => {
+		const save = vi
+			.fn<() => Promise<SaveOutcome<Config>>>()
+			.mockRejectedValue(new Error('Offline'));
+		const { result } = renderHook(() => useConfigDraft(initial, { save, lockDuringSave: true }));
+		act(() => {
+			result.current.set('channelId', 'submitted');
+		});
+		await act(async () => {
+			const pending = result.current.save();
+			result.current.set('channelId', 'blocked');
+			await expect(pending).rejects.toThrow('Offline');
+		});
+		expect(result.current.state).toBe('idle');
+		expect(result.current.draft.channelId).toBe('submitted');
+		act(() => {
+			result.current.set('channelId', 'retry');
+		});
+		expect(result.current.draft.channelId).toBe('retry');
 	});
 
 	it('lands in the conflict state when the write is refused', async () => {

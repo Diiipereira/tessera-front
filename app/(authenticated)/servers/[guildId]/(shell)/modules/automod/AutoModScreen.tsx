@@ -135,7 +135,7 @@ export function AutoModScreen({ guildId, config, version, channels, roles }: Aut
 		[guildId]
 	);
 
-	const form = useConfigDraft<AutoModConfig>(config, { save });
+	const form = useConfigDraft<AutoModConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 	const rules = draft.rules;
 
@@ -208,6 +208,7 @@ export function AutoModScreen({ guildId, config, version, channels, roles }: Aut
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="automod"
 			icon={ShieldAlert}
 			title={t('title')}
@@ -238,8 +239,8 @@ export function AutoModScreen({ guildId, config, version, channels, roles }: Aut
 					onSave={() => {
 						void form
 							.save()
-							.then(() => {
-								toast.success(t('saved'));
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
 							})
 							.catch((error: unknown) => {
 								toast.error(t('saveFailed'), { description: explain(error) });

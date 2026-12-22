@@ -1,8 +1,8 @@
 'use client';
 
 import { CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { useCallback, useRef, useState } from 'react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ChannelPicker } from '@/components/discord/ChannelPicker';
 import { MessageComposer } from '@/components/modules/MessageComposer';
@@ -16,7 +16,8 @@ import { DateTimeInput } from '@/components/ui/DateTimeInput';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Switch } from '@/components/ui/Switch';
-import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
+import { deepEqual, useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
+import { useThrownFailure } from '@/lib/hooks/useApiFailure';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
 import { saveModuleResource } from '@/lib/module-client';
 import { loadScheduled } from '@/lib/scheduled-client';
@@ -34,7 +35,7 @@ import {
 	toScheduledConfig,
 	unroutable
 } from '@/lib/modules/scheduled';
-import { nextRuns, readSchedule, WEEKDAYS, type Run } from '@/lib/schedule';
+import { nextRuns, readSchedule, WEEKDAYS } from '@/lib/schedule';
 import type { Channel } from '@/lib/types/discord';
 import type { ScheduledConfig, ScheduledMessage } from '@/lib/types/module-configs';
 import type { MessageVariable } from '@/lib/types/modules';
@@ -66,7 +67,18 @@ export function ScheduledScreen({
 }: ScheduledScreenProps) {
 	const t = useTranslations('modules.scheduled');
 	const relativeTime = useRelativeTime();
-	const rightNow = new Date(now);
+	const explain = useThrownFailure();
+	const format = useFormatter();
+	const [previewNow, setPreviewNow] = useState(now);
+	useEffect(() => {
+		const timer = window.setInterval(() => {
+			setPreviewNow(new Date().toISOString());
+		}, 60_000);
+		return () => {
+			window.clearInterval(timer);
+		};
+	}, []);
+	const rightNow = new Date(previewNow);
 	const versionRef = useRef(version);
 
 	const save = useCallback(
@@ -121,7 +133,7 @@ export function ScheduledScreen({
 		[guildId, defaultColor]
 	);
 
-	const form = useConfigDraft<ScheduledConfig>(config, { save });
+	const form = useConfigDraft<ScheduledConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 
 	const [selectedId, setSelectedId] = useState(draft.messages[0]?.id ?? null);
@@ -155,17 +167,17 @@ export function ScheduledScreen({
 		return t(`when.${schedule.kind}`);
 	}
 
-	function runLabel(run: Run): string {
-		if ('at' in run) return run.at.replace('T', ' ');
-
-		const day = t(`weekday.${run.day}`);
-		if (run.week === 0) return t('run.this', { day, time: run.time });
-		if (run.week === 1) return t('run.next', { day, time: run.time });
-
-		return t('run.later', { weeks: run.week, day, time: run.time });
-	}
-
-	const runs = selected ? nextRuns(selected) : [];
+	const savedSchedule = form.saved.messages.find((message) => message.id === selectedId);
+	const confirmed =
+		selected !== null &&
+		savedSchedule !== undefined &&
+		draft.timezone === form.saved.timezone &&
+		selected.enabled === savedSchedule.enabled &&
+		deepEqual(readSchedule(selected), readSchedule(savedSchedule));
+	const runs =
+		selected && draft.enabled
+			? nextRuns(selected, { now: rightNow, timezone: draft.timezone, confirmed })
+			: [];
 	const dropped =
 		nameless(draft.messages) +
 		unroutable(draft.messages) +
@@ -175,6 +187,7 @@ export function ScheduledScreen({
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="scheduled"
 			icon={CalendarClock}
 			title={t('title')}
@@ -190,9 +203,12 @@ export function ScheduledScreen({
 					state={form.state}
 					onDiscard={form.discard}
 					onSave={() => {
-						void form.save().then((state) => {
-							if (state === 'idle') toast.success(t('saved'));
-						});
+						void form
+							.save()
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
+							})
+							.catch((error: unknown) => toast.error(explain(error)));
 					}}
 					onResolveConflict={form.resolveConflict}
 				/>
@@ -398,21 +414,19 @@ export function ScheduledScreen({
 							</>
 						)}
 
-						{selected.nextRunAt !== null && !form.dirty ? (
-							<p className="text-body-sm text-text-muted">
-								{t('form.runsNext', {
-									when: relativeTime(selected.nextRunAt, rightNow)
-								})}
-							</p>
-						) : runs.length > 0 ? (
+						{runs.length > 0 ? (
 							<div>
 								<p className="mb-1.5 font-mono text-overline text-text-muted uppercase">
 									{t('form.next', { count: runs.length })}
 								</p>
 								<ul className="flex flex-col gap-1">
 									{runs.map((run) => (
-										<li key={runLabel(run)} className="text-body-sm text-text-muted">
-											{runLabel(run)}
+										<li key={run} className="text-body-sm text-text-muted">
+											{format.dateTime(new Date(run), {
+												dateStyle: 'medium',
+												timeStyle: 'short',
+												timeZone: draft.timezone
+											})}
 										</li>
 									))}
 								</ul>

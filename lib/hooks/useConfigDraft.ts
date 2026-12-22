@@ -15,6 +15,7 @@ export type SaveOutcome<T> =
 
 export type ConfigDraftOptions<T> = {
 	save?: (draft: T) => Promise<SaveOutcome<T>>;
+	lockDuringSave?: boolean;
 };
 
 export class ConfigSaveError extends Error {
@@ -58,6 +59,25 @@ export function deepEqual(a: unknown, b: unknown): boolean {
 	return keys.every((key) => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
 }
 
+function record(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function rebase(current: unknown, submitted: unknown, confirmed: unknown): unknown {
+	if (deepEqual(current, submitted)) return confirmed;
+	if (!record(current) || !record(submitted) || !record(confirmed)) return current;
+	const merged = Object.fromEntries(
+		Object.entries(confirmed).filter(
+			([key]) => !Object.hasOwn(submitted, key) || Object.hasOwn(current, key)
+		)
+	);
+	for (const key of Object.keys(current)) {
+		if (!deepEqual(current[key], submitted[key]))
+			merged[key] = rebase(current[key], submitted[key], confirmed[key]);
+	}
+	return merged;
+}
+
 export function useConfigDraft<T extends object>(
 	initial: T,
 	options: ConfigDraftOptions<T> = {}
@@ -69,6 +89,8 @@ export function useConfigDraft<T extends object>(
 	const conflictArmed = useRef(false);
 	const theirs = useRef<T | null>(null);
 	const write = options.save;
+	const lock = options.lockDuringSave ?? false;
+	const saving = useRef(false);
 
 	const changedKeys = useMemo(
 		() => (Object.keys(draft) as (keyof T)[]).filter((key) => !deepEqual(draft[key], saved[key])),
@@ -102,51 +124,60 @@ export function useConfigDraft<T extends object>(
 		};
 	}, [unsaved]);
 
-	const set = useCallback(<K extends keyof T>(key: K, value: T[K]) => {
-		setDraft((current) => ({ ...current, [key]: value }));
-	}, []);
+	const set = useCallback(
+		<K extends keyof T>(key: K, value: T[K]) => {
+			if (lock && saving.current) return;
+			setDraft((current) => ({ ...current, [key]: value }));
+		},
+		[lock]
+	);
 
-	const patch = useCallback((values: Partial<T>) => {
-		setDraft((current) => ({ ...current, ...values }));
-	}, []);
+	const patch = useCallback(
+		(values: Partial<T>) => {
+			if (lock && saving.current) return;
+			setDraft((current) => ({ ...current, ...values }));
+		},
+		[lock]
+	);
 
 	const discard = useCallback(() => {
+		if (saving.current) return;
 		setDraft(saved);
 		setState('idle');
 	}, [saved]);
 
 	const save = useCallback(async (): Promise<SaveState> => {
+		if (saving.current) return 'saving';
+		saving.current = true;
 		setState('saving');
 
-		if (write === undefined) {
-			if (conflictArmed.current) {
+		try {
+			if (!write && conflictArmed.current) {
 				conflictArmed.current = false;
 				setState('conflict');
 				return 'conflict';
 			}
 
-			setSaved(draft);
+			const outcome: SaveOutcome<T> = write
+				? await write(draft)
+				: { status: 'saved', saved: draft };
+			if (outcome.status === 'conflict') {
+				theirs.current = outcome.current;
+				setState('conflict');
+				return 'conflict';
+			}
+			if (outcome.status === 'error') throw new ConfigSaveError(outcome.failure);
+
+			setSaved(outcome.saved);
+			setDraft((current) => rebase(current, draft, outcome.saved) as T);
 			setState('idle');
 			return 'idle';
-		}
-
-		const outcome = await write(draft);
-
-		if (outcome.status === 'conflict') {
-			theirs.current = outcome.current;
-			setState('conflict');
-			return 'conflict';
-		}
-
-		if (outcome.status === 'error') {
+		} catch (error: unknown) {
 			setState('idle');
-			throw new ConfigSaveError(outcome.failure);
+			throw error;
+		} finally {
+			saving.current = false;
 		}
-
-		setSaved(outcome.saved);
-		setDraft(outcome.saved);
-		setState('idle');
-		return 'idle';
 	}, [draft, write]);
 
 	const resolveConflict = useCallback(

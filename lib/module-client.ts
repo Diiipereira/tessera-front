@@ -16,6 +16,28 @@ export type ModuleResourceResult<T> =
 	| { status: 'saved'; state: GuildModuleStateDto; data: T; publicationFailures: string[] }
 	| Extract<ModuleWriteResult, { status: 'conflict' | 'error' }>;
 
+const invalidModuleResponse: ApiFailure = {
+	code: 'BAD_GATEWAY',
+	fallback: 'Invalid module response'
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isModuleState(value: unknown, moduleKey: string): value is GuildModuleStateDto {
+	return (
+		isRecord(value) &&
+		value.key === moduleKey &&
+		typeof value.enabled === 'boolean' &&
+		typeof value.configured === 'boolean' &&
+		isRecord(value.config) &&
+		typeof value.version === 'number' &&
+		Number.isSafeInteger(value.version) &&
+		value.version >= 0
+	);
+}
+
 export async function republishPanel(
 	guildId: string,
 	path: string,
@@ -47,15 +69,17 @@ export async function saveModuleResource<T>(
 			body: JSON.stringify({ ...data, module })
 		});
 		if (response.ok) {
-			const saved = (await response.json()) as T & {
-				state: GuildModuleStateDto;
-				publicationFailures?: string[];
-			};
+			const saved: unknown = await response.json().catch(() => null);
+			if (!isRecord(saved) || !isModuleState(saved.state, moduleKey))
+				return { status: 'error', failure: invalidModuleResponse };
+			const failures = saved.publicationFailures;
 			return {
 				status: 'saved',
 				state: saved.state,
-				data: saved,
-				publicationFailures: saved.publicationFailures ?? []
+				data: saved as T,
+				publicationFailures: Array.isArray(failures)
+					? failures.filter((value): value is string => typeof value === 'string')
+					: []
 			};
 		}
 
@@ -84,7 +108,8 @@ export async function readModule(
 
 	if (!response.ok) return null;
 
-	return (await response.json()) as GuildModuleStateDto;
+	const state: unknown = await response.json().catch(() => null);
+	return isModuleState(state, moduleKey) ? state : null;
 }
 
 export async function patchModule(
@@ -92,39 +117,28 @@ export async function patchModule(
 	moduleKey: string,
 	body: ModulePatchBody
 ): Promise<ModuleWriteResult> {
-	let response: Response;
-
 	try {
-		response = await fetch(moduleUrl(guildId, moduleKey), {
+		const response = await fetch(moduleUrl(guildId, moduleKey), {
 			method: 'PATCH',
 			credentials: 'include',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(body)
 		});
-	} catch (error) {
-		return {
-			status: 'error',
-			failure: unreachable(error)
-		};
-	}
-
-	if (response.ok) {
-		return { status: 'saved', state: (await response.json()) as GuildModuleStateDto };
-	}
-
-	const failure = (await response.json().catch(() => ({}))) as ErrorBody;
-
-	if (response.status === 409) {
-		const current = await readModule(guildId, moduleKey);
-
-		if (current === null) {
-			return { status: 'error', failure: failureFrom(failure, response.status) };
+		if (response.ok) {
+			const state: unknown = await response.json().catch(() => null);
+			return isModuleState(state, moduleKey)
+				? { status: 'saved', state }
+				: { status: 'error', failure: invalidModuleResponse };
 		}
-
-		return { status: 'conflict', state: current };
+		const failure = (await response.json().catch(() => ({}))) as ErrorBody;
+		if (response.status === 409) {
+			const current = await readModule(guildId, moduleKey);
+			if (current) return { status: 'conflict', state: current };
+		}
+		return { status: 'error', failure: failureFrom(failure, response.status) };
+	} catch (error) {
+		return { status: 'error', failure: unreachable(error) };
 	}
-
-	return { status: 'error', failure: failureFrom(failure, response.status) };
 }
 
 export type ModuleTestOutcome = 'sent' | 'not-ready' | 'channel-refused';

@@ -97,7 +97,7 @@ export function LoggingScreen({
 		[guildId]
 	);
 
-	const form = useConfigDraft<LoggingConfig>(config, { save });
+	const form = useConfigDraft<LoggingConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 	const groups = groupsInOrder(draft.events);
 
@@ -121,6 +121,7 @@ export function LoggingScreen({
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="logging"
 			icon={ScrollText}
 			title={t('title')}

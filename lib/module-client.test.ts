@@ -23,7 +23,7 @@ describe('patchModule', () => {
 	});
 
 	it('returns the saved state on success', async () => {
-		const state = { key: 'welcome', enabled: true, config: {}, version: 5 };
+		const state = { key: 'welcome', enabled: true, configured: true, config: {}, version: 5 };
 		fetchMock.mockResolvedValue(json(200, state));
 
 		await expect(patchModule(GUILD_ID, 'welcome', { version: 4 })).resolves.toEqual({
@@ -33,7 +33,13 @@ describe('patchModule', () => {
 	});
 
 	it('re-reads the module on a conflict, so the form can show what is really stored', async () => {
-		const theirs = { key: 'welcome', enabled: true, config: { message: 'Theirs' }, version: 9 };
+		const theirs = {
+			key: 'welcome',
+			enabled: true,
+			configured: true,
+			config: { message: 'Theirs' },
+			version: 9
+		};
 		fetchMock
 			.mockResolvedValueOnce(json(409, { error: { code: 'CONFIG_CONFLICT' } }))
 			.mockResolvedValueOnce(json(200, theirs));
@@ -43,6 +49,24 @@ describe('patchModule', () => {
 			state: theirs
 		});
 		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('treats an invalid success body as a gateway failure', async () => {
+		fetchMock.mockResolvedValue(json(200, { version: 5 }));
+		await expect(patchModule(GUILD_ID, 'welcome', { version: 4 })).resolves.toMatchObject({
+			status: 'error',
+			failure: { code: 'BAD_GATEWAY' }
+		});
+	});
+
+	it('handles a transport failure when re-reading a conflict', async () => {
+		fetchMock
+			.mockResolvedValueOnce(json(409, { error: { code: 'CONFIG_CONFLICT' } }))
+			.mockRejectedValueOnce(new Error('Offline'));
+		await expect(patchModule(GUILD_ID, 'welcome', { version: 4 })).resolves.toMatchObject({
+			status: 'error',
+			failure: { code: 'UNREACHABLE' }
+		});
 	});
 
 	it('reports a validation refusal as an error the member can read', async () => {

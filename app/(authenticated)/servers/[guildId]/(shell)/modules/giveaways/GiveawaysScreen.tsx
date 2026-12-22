@@ -47,7 +47,7 @@ import {
 import type { Channel, Role } from '@/lib/types/discord';
 import type { Giveaway, GiveawayState, GiveawaysConfig } from '@/lib/types/module-configs';
 import { formatCount } from '@/lib/utils/format';
-import { useApiFailure } from '@/lib/hooks/useApiFailure';
+import { useApiFailure, useThrownFailure } from '@/lib/hooks/useApiFailure';
 
 const TAB_KEY = { active: 'Active', ended: 'Ended' } as const;
 
@@ -72,6 +72,7 @@ export function GiveawaysScreen({
 }: GiveawaysScreenProps) {
 	const t = useTranslations('modules.giveaways');
 	const describe = useApiFailure();
+	const explain = useThrownFailure();
 	const relativeTime = useRelativeTime();
 	const rightNow = new Date(now);
 	const versionRef = useRef(version);
@@ -164,9 +165,12 @@ export function GiveawaysScreen({
 					state={form.state}
 					onDiscard={form.discard}
 					onSave={() => {
-						void form.save().then((state) => {
-							if (state === 'idle') toast.success(t('saved'));
-						});
+						void form
+							.save()
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
+							})
+							.catch((error: unknown) => toast.error(explain(error)));
 					}}
 					onResolveConflict={form.resolveConflict}
 				/>

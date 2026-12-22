@@ -57,10 +57,10 @@ export type ScheduledMessagePayload = {
 	embed: Record<string, unknown>;
 };
 
-export function scheduledVariables(guildName: string): MessageVariable[] {
+export function scheduledVariables(guildName: string, memberCount: number): MessageVariable[] {
 	return [
 		{ token: '{server}', key: 'server', sample: guildName },
-		{ token: '{memberCount}', key: 'memberCount', sample: '1.248' }
+		{ token: '{memberCount}', key: 'memberCount', sample: String(memberCount) }
 	];
 }
 

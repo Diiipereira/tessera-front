@@ -119,7 +119,7 @@ export function ReactionRolesScreen({
 		[guildId, tCommon]
 	);
 
-	const form = useConfigDraft<ReactionRolesConfig>(config, { save });
+	const form = useConfigDraft<ReactionRolesConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 	const halfWritten = unfinished(draft.panels);
 
@@ -213,6 +213,7 @@ export function ReactionRolesScreen({
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="reaction-roles"
 			icon={Sticker}
 			title={t('title')}
@@ -231,8 +232,8 @@ export function ReactionRolesScreen({
 					onSave={() => {
 						void form
 							.save()
-							.then(() => {
-								toast.success(t('saved'));
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
 							})
 							.catch((error: unknown) => {
 								toast.error(t('saveFailed'), { description: explain(error) });

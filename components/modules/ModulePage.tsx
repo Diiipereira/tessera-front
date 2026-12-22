@@ -21,6 +21,7 @@ type ModulePageProps = {
 	aside?: ReactNode;
 	saveBar?: ReactNode;
 	children: ReactNode;
+	editingLocked?: boolean;
 };
 
 export function ModulePage({
@@ -33,6 +34,7 @@ export function ModulePage({
 	headerAction,
 	aside,
 	saveBar,
+	editingLocked = false,
 	children
 }: ModulePageProps) {
 	const t = useTranslations('modules');
@@ -61,6 +63,7 @@ export function ModulePage({
 					</Link>
 					<Switch
 						checked={enabled}
+						disabled={editingLocked}
 						onCheckedChange={onEnabledChange}
 						label={enabled ? t('enabled') : t('disabled')}
 					/>
@@ -73,7 +76,11 @@ export function ModulePage({
 					aside ? 'grid xl:grid-cols-[minmax(0,1fr)_440px]' : 'flex flex-col'
 				)}
 			>
-				<div className={cn('flex min-w-0 flex-col gap-6', !enabled && 'opacity-75')}>
+				<div
+					inert={editingLocked}
+					aria-busy={editingLocked}
+					className={cn('flex min-w-0 flex-col gap-6', !enabled && 'opacity-75')}
+				>
 					{children}
 				</div>
 

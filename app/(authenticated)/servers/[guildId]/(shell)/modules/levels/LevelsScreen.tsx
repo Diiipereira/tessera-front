@@ -40,7 +40,7 @@ import type { MessageVariable } from '@/lib/types/modules';
 import { cn } from '@/lib/utils/cn';
 import { newId } from '@/lib/utils/id';
 import { formatCount } from '@/lib/utils/format';
-import { useApiFailure } from '@/lib/hooks/useApiFailure';
+import { useApiFailure, useThrownFailure } from '@/lib/hooks/useApiFailure';
 
 const LevelCurveChart = dynamic(
 	() => import('@/components/modules/LevelCurveChart').then((module) => module.LevelCurveChart),
@@ -110,7 +110,8 @@ export function LevelsScreen({
 		[guildId, defaultColor]
 	);
 
-	const form = useConfigDraft<LevelsConfig>(config, { save });
+	const explain = useThrownFailure();
+	const form = useConfigDraft<LevelsConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 
 	const invertedRange = draft.xpMin > draft.xpMax;
@@ -186,6 +187,7 @@ export function LevelsScreen({
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="levels"
 			icon={TrendingUp}
 			title={t('title')}
@@ -202,9 +204,12 @@ export function LevelsScreen({
 					state={form.state}
 					onDiscard={form.discard}
 					onSave={() => {
-						void form.save().then(() => {
-							toast.success(t('saved'));
-						});
+						void form
+							.save()
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
+							})
+							.catch((error: unknown) => toast.error(explain(error)));
 					}}
 					onResolveConflict={form.resolveConflict}
 				/>

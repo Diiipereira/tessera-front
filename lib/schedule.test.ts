@@ -52,24 +52,58 @@ describe('readSchedule', () => {
 });
 
 describe('nextRuns', () => {
-	it('lists the requested number of runs', () => {
-		expect(nextRuns(message({ days: ['mon', 'thu'] }), 3)).toHaveLength(3);
+	const friday = { now: new Date('2026-09-04T13:00:00Z'), timezone: 'America/Sao_Paulo' };
+
+	it('starts on the next local weekend date and crosses into the next week', () => {
+		expect(nextRuns(message({ days: ['mon', 'fri', 'sat'] }), friday)).toEqual([
+			'2026-09-05T12:00:00Z',
+			'2026-09-07T12:00:00Z',
+			'2026-09-11T12:00:00Z'
+		]);
 	});
 
-	it('wraps into following weeks rather than repeating the same wording', () => {
-		const runs = nextRuns(message({ days: ['mon'] }), 3);
-		expect(new Set(runs.map((run) => JSON.stringify(run))).size).toBe(3);
+	it('uses a confirmed cursor and continues from it', () => {
+		expect(
+			nextRuns(
+				{ ...message(), nextRunAt: '2026-09-14T12:00:00Z' },
+				{ ...friday, confirmed: true },
+				2
+			)
+		).toEqual(['2026-09-14T12:00:00Z', '2026-09-21T12:00:00Z']);
 	});
 
-	it('returns nothing when there is no day to run on', () => {
-		expect(nextRuns(message({ days: [] }))).toEqual([]);
+	it('chooses the first occurrence of a repeated local hour', () => {
+		expect(
+			nextRuns(
+				message({ days: ['sun'], timeOfDay: '01:30' }),
+				{ now: new Date('2026-10-24T10:00:00Z'), timezone: 'Europe/Lisbon' },
+				1
+			)
+		).toEqual(['2026-10-25T00:30:00Z']);
 	});
 
-	it('returns the single date for a one-off', () => {
-		expect(nextRuns(message({ kind: 'once', runAt: '2026-09-02T22:00' }))).toHaveLength(1);
+	it('shows the next valid local hour during a spring clock change', () => {
+		expect(
+			nextRuns(
+				message({ days: ['sun'], timeOfDay: '02:30' }),
+				{ now: new Date('2026-03-07T10:00:00Z'), timezone: 'America/New_York' },
+				1
+			)
+		).toEqual(['2026-03-08T07:30:00Z']);
 	});
 
-	it('terminates on an impossible schedule', () => {
-		expect(nextRuns(message({ days: [] }), 50)).toEqual([]);
+	it('keeps an exact one-off and hides past or consumed dates', () => {
+		const once = {
+			...message({ kind: 'once', runAt: '2026-09-05T10:30' }),
+			originalRunAt: '2026-09-05T13:30:42Z'
+		};
+		expect(nextRuns(once, friday)).toEqual(['2026-09-05T13:30:42Z']);
+		expect(nextRuns(once, { ...friday, confirmed: true })).toEqual([]);
+		expect(nextRuns({ ...once, runAt: '2026-09-01T00:00' }, friday)).toEqual([]);
+	});
+
+	it('hides disabled or incomplete schedules', () => {
+		expect(nextRuns(message({ days: [] }), friday, 50)).toEqual([]);
+		expect(nextRuns({ ...message(), enabled: false }, friday)).toEqual([]);
 	});
 });

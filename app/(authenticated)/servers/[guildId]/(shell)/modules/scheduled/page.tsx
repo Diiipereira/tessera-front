@@ -57,7 +57,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 			defaultColor={settings.data.embedColor}
 			version={state.data.version}
 			channels={channels}
-			variables={scheduledVariables(guild.name)}
+			variables={scheduledVariables(guild.name, guild.memberCount)}
 			now={new Date().toISOString()}
 			botName={settings.data.botNickname}
 			botAvatarUrl={settings.data.botAvatarUrl}

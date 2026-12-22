@@ -20,6 +20,7 @@ import { NumberInput } from '@/components/ui/NumberInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Switch } from '@/components/ui/Switch';
 import { EMBED_SWATCHES } from '@/lib/discord-colors';
+import { useThrownFailure } from '@/lib/hooks/useApiFailure';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
 import { republishPanel, saveModuleResource } from '@/lib/module-client';
@@ -170,7 +171,8 @@ export function TicketsScreen({
 		[guildId, defaultColor, tCommon]
 	);
 
-	const form = useConfigDraft<TicketsConfig>(config, { save });
+	const explain = useThrownFailure();
+	const form = useConfigDraft<TicketsConfig>(config, { save, lockDuringSave: true });
 	const draft = form.draft;
 
 	const [tab, setTab] = useState<'panels' | 'open'>('panels');
@@ -211,6 +213,7 @@ export function TicketsScreen({
 
 	return (
 		<ModulePage
+			editingLocked={form.state === 'saving'}
 			moduleId="tickets"
 			icon={Ticket}
 			title={t('title')}
@@ -239,9 +242,12 @@ export function TicketsScreen({
 					state={form.state}
 					onDiscard={form.discard}
 					onSave={() => {
-						void form.save().then(() => {
-							toast.success(t('saved'));
-						});
+						void form
+							.save()
+							.then((state) => {
+								if (state === 'idle') toast.success(t('saved'));
+							})
+							.catch((error: unknown) => toast.error(explain(error)));
 					}}
 					onResolveConflict={form.resolveConflict}
 				/>
