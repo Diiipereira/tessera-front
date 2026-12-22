@@ -18,10 +18,10 @@ import { NumberInput } from '@/components/ui/NumberInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Switch } from '@/components/ui/Switch';
 import { Textarea } from '@/components/ui/Textarea';
-import { clearWallets, loadShop, loadTransactions, saveShop } from '@/lib/economy-client';
+import { clearWallets, loadShop, loadTransactions } from '@/lib/economy-client';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
-import { patchModule } from '@/lib/module-client';
+import { saveModuleResource } from '@/lib/module-client';
 import {
 	MAX_CLAIM_AMOUNT,
 	MAX_CURRENCY_NAME_LENGTH,
@@ -130,29 +130,23 @@ export function EconomyScreen({
 
 	const save = useCallback(
 		async (next: EconomyConfig): Promise<SaveOutcome<EconomyConfig>> => {
-			const patched = await patchModule(guildId, 'economy', {
-				version: versionRef.current,
-				enabled: next.enabled,
-				config: toEconomyPatch(next)
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
-				const stored = await loadShop(guildId);
-
-				if (stored.status === 'error') return stored;
-
-				return { status: 'conflict', current: toEconomyConfig(patched.state, stored.items) };
-			}
-
-			const written = await saveShop(guildId, toShopPayload(next.shop));
-
+			const written = await saveModuleResource<
+				Pick<Extract<Awaited<ReturnType<typeof loadShop>>, { status: 'ok' }>, 'items'>
+			>(
+				guildId,
+				'economy',
+				'economy/shop',
+				{ version: versionRef.current, enabled: next.enabled, config: toEconomyPatch(next) },
+				{ items: toShopPayload(next.shop) }
+			);
 			if (written.status === 'error') return written;
-
-			return { status: 'saved', saved: toEconomyConfig(patched.state, written.items) };
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
+				const stored = await loadShop(guildId);
+				if (stored.status === 'error') return stored;
+				return { status: 'conflict', current: toEconomyConfig(written.state, stored.items) };
+			}
+			return { status: 'saved', saved: toEconomyConfig(written.state, written.data.items) };
 		},
 		[guildId]
 	);

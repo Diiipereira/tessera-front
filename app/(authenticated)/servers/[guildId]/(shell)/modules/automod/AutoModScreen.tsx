@@ -32,10 +32,10 @@ import { Input } from '@/components/ui/Input';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Switch } from '@/components/ui/Switch';
 import { Textarea } from '@/components/ui/Textarea';
-import { loadRules, saveRules, testMessage } from '@/lib/automod-client';
+import { loadRules, testMessage } from '@/lib/automod-client';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
 import { MODULE_HELP } from '@/lib/module-help';
-import { patchModule } from '@/lib/module-client';
+import { saveModuleResource } from '@/lib/module-client';
 import {
 	MAX_THRESHOLD,
 	MAX_WINDOW_SECONDS,
@@ -114,28 +114,23 @@ export function AutoModScreen({ guildId, config, version, channels, roles }: Aut
 
 	const save = useCallback(
 		async (next: AutoModConfig): Promise<SaveOutcome<AutoModConfig>> => {
-			const patched = await patchModule(guildId, 'automod', {
-				version: versionRef.current,
-				enabled: next.enabled
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
-				const stored = await loadRules(guildId);
-
-				if (stored.status === 'error') return stored;
-
-				return { status: 'conflict', current: toAutoModConfig(patched.state, stored.rules) };
-			}
-
-			const written = await saveRules(guildId, toRulePayload(next.rules));
-
+			const written = await saveModuleResource<
+				Pick<Extract<Awaited<ReturnType<typeof loadRules>>, { status: 'ok' }>, 'rules'>
+			>(
+				guildId,
+				'automod',
+				'automod',
+				{ version: versionRef.current, enabled: next.enabled, config: {} },
+				{ rules: toRulePayload(next.rules) }
+			);
 			if (written.status === 'error') return written;
-
-			return { status: 'saved', saved: toAutoModConfig(patched.state, written.rules) };
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
+				const stored = await loadRules(guildId);
+				if (stored.status === 'error') return stored;
+				return { status: 'conflict', current: toAutoModConfig(written.state, stored.rules) };
+			}
+			return { status: 'saved', saved: toAutoModConfig(written.state, written.data.rules) };
 		},
 		[guildId]
 	);

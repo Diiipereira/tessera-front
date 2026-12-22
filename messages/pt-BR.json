@@ -1,5 +1,8 @@
 {
 	"common": {
+		"retryPublication": "Tentar publicar novamente",
+		"publicationRecovered": "O Discord confirmou a publicação.",
+		"publicationIncomplete": "{count, plural, one {Um painel foi salvo, mas a publicação falhou.} other {# painéis foram salvos, mas a publicação falhou.}}",
 		"save": "Salvar",
 		"cancel": "Cancelar",
 		"close": "Fechar",
@@ -912,6 +915,7 @@
 			"avatarWrongType": "A foto precisa ser PNG, JPEG ou GIF.",
 			"avatarTooLarge": "A foto precisa ter até {limit}.",
 			"avatarSaved": "Foto trocada neste servidor.",
+			"syncFailed": "As configurações locais foram salvas. O Discord não confirmou a alteração de aparência.",
 			"avatarRemoved": "Foto removida."
 		},
 		"backup": {

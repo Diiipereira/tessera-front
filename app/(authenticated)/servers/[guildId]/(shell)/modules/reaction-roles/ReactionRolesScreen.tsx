@@ -17,8 +17,8 @@ import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
 import { useThrownFailure } from '@/lib/hooks/useApiFailure';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
-import { patchModule } from '@/lib/module-client';
-import { loadPanels, savePanels } from '@/lib/reaction-roles-client';
+import { republishPanel, saveModuleResource } from '@/lib/module-client';
+import { loadPanels } from '@/lib/reaction-roles-client';
 import { toPanelPayload, toReactionRolesConfig, unfinished } from '@/lib/modules/reaction-roles';
 import { emptyEmbedDraft } from '@/lib/modules/welcome';
 import type { Channel, Role } from '@/lib/types/discord';
@@ -71,39 +71,52 @@ export function ReactionRolesScreen({
 	botAvatarUrl
 }: ReactionRolesScreenProps) {
 	const t = useTranslations('modules.reactionRoles');
+	const tCommon = useTranslations('common');
 	const explain = useThrownFailure();
 	const preview = useTranslations('modules.preview');
 	const versionRef = useRef(version);
 
 	const save = useCallback(
 		async (next: ReactionRolesConfig): Promise<SaveOutcome<ReactionRolesConfig>> => {
-			const patched = await patchModule(guildId, 'reaction-roles', {
-				version: versionRef.current,
-				enabled: next.enabled
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
-				const stored = await loadPanels(guildId);
-
-				if (stored.status === 'error') return stored;
-
-				return {
-					status: 'conflict',
-					current: toReactionRolesConfig(patched.state, stored.panels)
-				};
-			}
-
-			const written = await savePanels(guildId, toPanelPayload(next.panels));
-
+			const written = await saveModuleResource<
+				Pick<Extract<Awaited<ReturnType<typeof loadPanels>>, { status: 'ok' }>, 'panels'>
+			>(
+				guildId,
+				'reaction-roles',
+				'reaction-roles',
+				{ version: versionRef.current, enabled: next.enabled, config: {} },
+				{ panels: toPanelPayload(next.panels) }
+			);
 			if (written.status === 'error') return written;
-
-			return { status: 'saved', saved: toReactionRolesConfig(patched.state, written.panels) };
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
+				const stored = await loadPanels(guildId);
+				if (stored.status === 'error') return stored;
+				return { status: 'conflict', current: toReactionRolesConfig(written.state, stored.panels) };
+			}
+			if (written.publicationFailures.length > 0)
+				toast.warning(
+					tCommon('publicationIncomplete', { count: written.publicationFailures.length }),
+					{
+						action: {
+							label: tCommon('retryPublication'),
+							onClick: () => {
+								void Promise.all(
+									written.publicationFailures.map((id) =>
+										republishPanel(guildId, 'reaction-roles', id)
+									)
+								).then((results) => {
+									const failed = results.filter((ok) => !ok).length;
+									if (failed > 0) toast.error(tCommon('publicationIncomplete', { count: failed }));
+									else toast.success(tCommon('publicationRecovered'));
+								});
+							}
+						}
+					}
+				);
+			return { status: 'saved', saved: toReactionRolesConfig(written.state, written.data.panels) };
 		},
-		[guildId]
+		[guildId, tCommon]
 	);
 
 	const form = useConfigDraft<ReactionRolesConfig>(config, { save });

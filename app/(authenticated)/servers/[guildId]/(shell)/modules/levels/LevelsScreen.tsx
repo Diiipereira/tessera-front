@@ -19,9 +19,9 @@ import { NumberInput } from '@/components/ui/NumberInput';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
 import { effortToLevel, totalXpForLevel } from '@/lib/levels';
-import { clearLevels, loadRewards, saveRewards } from '@/lib/levels-client';
+import { clearLevels, loadRewards } from '@/lib/levels-client';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
-import { patchModule } from '@/lib/module-client';
+import { saveModuleResource } from '@/lib/module-client';
 import {
 	ANNOUNCE_CHANNEL_KINDS,
 	MAX_CURVE,
@@ -83,34 +83,28 @@ export function LevelsScreen({
 
 	const save = useCallback(
 		async (next: LevelsConfig): Promise<SaveOutcome<LevelsConfig>> => {
-			const patched = await patchModule(guildId, 'levels', {
-				version: versionRef.current,
-				enabled: next.enabled,
-				config: toLevelsPatch(next)
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
+			const written = await saveModuleResource<
+				Pick<Extract<Awaited<ReturnType<typeof loadRewards>>, { status: 'ok' }>, 'rewards'>
+			>(
+				guildId,
+				'levels',
+				'levels/rewards',
+				{ version: versionRef.current, enabled: next.enabled, config: toLevelsPatch(next) },
+				{ rewards: toRewardPayload(next.rewards) }
+			);
+			if (written.status === 'error') return written;
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
 				const stored = await loadRewards(guildId);
-
 				if (stored.status === 'error') return stored;
-
 				return {
 					status: 'conflict',
-					current: toLevelsConfig(patched.state, stored.rewards, defaultColor)
+					current: toLevelsConfig(written.state, stored.rewards, defaultColor)
 				};
 			}
-
-			const written = await saveRewards(guildId, toRewardPayload(next.rewards));
-
-			if (written.status === 'error') return written;
-
 			return {
 				status: 'saved',
-				saved: toLevelsConfig(patched.state, written.rewards, defaultColor)
+				saved: toLevelsConfig(written.state, written.data.rewards, defaultColor)
 			};
 		},
 		[guildId, defaultColor]

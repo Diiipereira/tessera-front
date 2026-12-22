@@ -18,8 +18,8 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Switch } from '@/components/ui/Switch';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
-import { patchModule } from '@/lib/module-client';
-import { loadScheduled, saveScheduled } from '@/lib/scheduled-client';
+import { saveModuleResource } from '@/lib/module-client';
+import { loadScheduled } from '@/lib/scheduled-client';
 import {
 	MAX_SCHEDULED_MESSAGES,
 	MAX_SCHEDULED_NAME_LENGTH,
@@ -94,42 +94,28 @@ export function ScheduledScreen({
 			const removedIds = next.knownIds.filter(
 				(id) => !next.messages.some((message) => message.id === id)
 			);
-			const patched = await patchModule(guildId, 'scheduled', {
-				version: versionRef.current,
-				enabled: next.enabled,
-				config: {}
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
-				const stored = await loadScheduled(guildId);
-
-				if (stored.status === 'error') return stored;
-
-				return {
-					status: 'conflict',
-					current: toScheduledConfig(patched.state, stored.page, defaultColor)
-				};
-			}
-
-			const written = await saveScheduled(guildId, messages, next.revision, removedIds);
-
-			if (written.status === 'error') {
-				if (written.failure.code !== 'CONFIG_CONFLICT') return written;
+			const written = await saveModuleResource<
+				Extract<Awaited<ReturnType<typeof loadScheduled>>, { status: 'ok' }>['page']
+			>(
+				guildId,
+				'scheduled',
+				'scheduled',
+				{ version: versionRef.current, enabled: next.enabled, config: {} },
+				{ messages, revision: next.revision, removedIds }
+			);
+			if (written.status === 'error') return written;
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
 				const stored = await loadScheduled(guildId);
 				if (stored.status === 'error') return stored;
 				return {
 					status: 'conflict',
-					current: toScheduledConfig(patched.state, stored.page, defaultColor)
+					current: toScheduledConfig(written.state, stored.page, defaultColor)
 				};
 			}
-
 			return {
 				status: 'saved',
-				saved: toScheduledConfig(patched.state, written.page, defaultColor)
+				saved: toScheduledConfig(written.state, written.data, defaultColor)
 			};
 		},
 		[guildId, defaultColor]

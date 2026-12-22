@@ -49,12 +49,14 @@ export function SettingsScreen({
 	const save = useCallback(
 		async (next: GuildSettings): Promise<SaveOutcome<GuildSettings>> => {
 			const result = await patchSettings(guildId, next);
+			if (result.status === 'saved' && result.settings.discordFailures?.length)
+				toast.warning(t('appearance.syncFailed'));
 
 			return result.status === 'saved'
 				? { status: 'saved', saved: toEditableSettings(result.settings) }
 				: { status: 'error', failure: result.failure };
 		},
-		[guildId]
+		[guildId, t]
 	);
 
 	const form = useConfigDraft<GuildSettings>(settings, { save });
@@ -81,6 +83,10 @@ export function SettingsScreen({
 			}
 
 			setAvatarUrl(result.settings.botAvatarUrl);
+			if (result.settings.discordFailures?.includes('botAvatar')) {
+				toast.error(t('appearance.syncFailed'));
+				return;
+			}
 			toast.success(t(botAvatar === null ? 'appearance.avatarRemoved' : 'appearance.avatarSaved'));
 		},
 		[guildId, t, describe]

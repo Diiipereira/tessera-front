@@ -19,10 +19,10 @@ import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
 import { useApiFailure, useThrownFailure } from '@/lib/hooks/useApiFailure';
-import { loadRoutes, saveRoutes, sendLogTest } from '@/lib/logging-client';
+import { loadRoutes, sendLogTest } from '@/lib/logging-client';
 import { MODULE_HELP } from '@/lib/module-help';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
-import { patchModule } from '@/lib/module-client';
+import { saveModuleResource } from '@/lib/module-client';
 import {
 	groupsInOrder,
 	missingChannel,
@@ -76,32 +76,23 @@ export function LoggingScreen({
 
 	const save = useCallback(
 		async (next: LoggingConfig): Promise<SaveOutcome<LoggingConfig>> => {
-			const patched = await patchModule(guildId, 'logging', {
-				version: versionRef.current,
-				enabled: next.enabled,
-				config: toLoggingPatch(next)
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
-				const stored = await loadRoutes(guildId);
-
-				if (stored.status === 'error') return stored;
-
-				return {
-					status: 'conflict',
-					current: toLoggingConfig(patched.state, stored.events)
-				};
-			}
-
-			const written = await saveRoutes(guildId, toRoutePayload(next.events));
-
+			const written = await saveModuleResource<
+				Pick<Extract<Awaited<ReturnType<typeof loadRoutes>>, { status: 'ok' }>, 'events'>
+			>(
+				guildId,
+				'logging',
+				'logging',
+				{ version: versionRef.current, enabled: next.enabled, config: toLoggingPatch(next) },
+				{ events: toRoutePayload(next.events) }
+			);
 			if (written.status === 'error') return written;
-
-			return { status: 'saved', saved: toLoggingConfig(patched.state, written.events) };
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
+				const stored = await loadRoutes(guildId);
+				if (stored.status === 'error') return stored;
+				return { status: 'conflict', current: toLoggingConfig(written.state, stored.events) };
+			}
+			return { status: 'saved', saved: toLoggingConfig(written.state, written.data.events) };
 		},
 		[guildId]
 	);

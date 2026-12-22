@@ -1,5 +1,8 @@
 {
 	"common": {
+		"retryPublication": "Retry publication",
+		"publicationRecovered": "Discord confirmed publication.",
+		"publicationIncomplete": "{count, plural, one {One panel was saved but not published.} other {# panels were saved but not published.}}",
 		"save": "Save",
 		"cancel": "Cancel",
 		"close": "Close",
@@ -912,6 +915,7 @@
 			"avatarWrongType": "The picture has to be a PNG, a JPEG or a GIF.",
 			"avatarTooLarge": "The picture has to be {limit} or smaller.",
 			"avatarSaved": "Picture changed on this server.",
+			"syncFailed": "Local settings were saved. Discord could not confirm the appearance change.",
 			"avatarRemoved": "Picture removed."
 		},
 		"backup": {

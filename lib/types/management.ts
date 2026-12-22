@@ -173,6 +173,7 @@ export type GuildSettings = {
 };
 
 export type GuildSettingsDto = GuildSettings & {
+	discordFailures?: ('botNickname' | 'botAvatar' | 'appearance')[];
 	setupCompleted: boolean;
 	botAvatarUrl: string | null;
 };

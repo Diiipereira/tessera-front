@@ -12,6 +12,64 @@ export type ModulePatchBody = {
 	config?: Record<string, unknown>;
 };
 
+export type ModuleResourceResult<T> =
+	| { status: 'saved'; state: GuildModuleStateDto; data: T; publicationFailures: string[] }
+	| Extract<ModuleWriteResult, { status: 'conflict' | 'error' }>;
+
+export async function republishPanel(
+	guildId: string,
+	path: string,
+	panelId: string
+): Promise<boolean> {
+	try {
+		const response = await fetch(`${apiBaseUrl()}/guilds/${guildId}/${path}/${panelId}/publish`, {
+			method: 'POST',
+			credentials: 'include'
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+export async function saveModuleResource<T>(
+	guildId: string,
+	moduleKey: string,
+	path: string,
+	module: ModulePatchBody,
+	data: Record<string, unknown>
+): Promise<ModuleResourceResult<T>> {
+	try {
+		const response = await fetch(`${apiBaseUrl()}/guilds/${guildId}/${path}`, {
+			method: 'PUT',
+			credentials: 'include',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ ...data, module })
+		});
+		if (response.ok) {
+			const saved = (await response.json()) as T & {
+				state: GuildModuleStateDto;
+				publicationFailures?: string[];
+			};
+			return {
+				status: 'saved',
+				state: saved.state,
+				data: saved,
+				publicationFailures: saved.publicationFailures ?? []
+			};
+		}
+
+		const body = (await response.json().catch(() => ({}))) as ErrorBody;
+		if (response.status === 409) {
+			const state = await readModule(guildId, moduleKey);
+			if (state !== null) return { status: 'conflict', state };
+		}
+		return { status: 'error', failure: failureFrom(body, response.status) };
+	} catch (error) {
+		return { status: 'error', failure: unreachable(error) };
+	}
+}
+
 const moduleUrl = (guildId: string, moduleKey: string): string =>
 	`${apiBaseUrl()}/guilds/${guildId}/modules/${moduleKey}`;
 

@@ -22,7 +22,7 @@ import { Switch } from '@/components/ui/Switch';
 import { EMBED_SWATCHES } from '@/lib/discord-colors';
 import { useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConfigDraft';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
-import { patchModule } from '@/lib/module-client';
+import { republishPanel, saveModuleResource } from '@/lib/module-client';
 import {
 	CATEGORY_KINDS,
 	DEFAULT_NAMING_PATTERN,
@@ -41,7 +41,7 @@ import {
 	toTicketsConfig,
 	toTicketsPatch
 } from '@/lib/modules/tickets';
-import { loadPanels, savePanels } from '@/lib/tickets-client';
+import { loadPanels } from '@/lib/tickets-client';
 import type { Channel, Role } from '@/lib/types/discord';
 import type {
 	OpenTicket,
@@ -115,6 +115,7 @@ export function TicketsScreen({
 	now
 }: TicketsScreenProps) {
 	const t = useTranslations('modules.tickets');
+	const tCommon = useTranslations('common');
 	const preview = useTranslations('modules.preview');
 	const relativeTime = useRelativeTime();
 	const rightNow = new Date(now);
@@ -122,37 +123,51 @@ export function TicketsScreen({
 
 	const save = useCallback(
 		async (next: TicketsConfig): Promise<SaveOutcome<TicketsConfig>> => {
-			const patched = await patchModule(guildId, 'tickets', {
-				version: versionRef.current,
-				enabled: next.enabled,
-				config: toTicketsPatch(next)
-			});
-
-			if (patched.status === 'error') return patched;
-
-			versionRef.current = patched.state.version;
-
-			if (patched.status === 'conflict') {
+			const written = await saveModuleResource<
+				Pick<Extract<Awaited<ReturnType<typeof loadPanels>>, { status: 'ok' }>, 'panels'>
+			>(
+				guildId,
+				'tickets',
+				'tickets/panels',
+				{ version: versionRef.current, enabled: next.enabled, config: toTicketsPatch(next) },
+				{ panels: toPanelPayload(next.panels) }
+			);
+			if (written.status === 'error') return written;
+			versionRef.current = written.state.version;
+			if (written.status === 'conflict') {
 				const stored = await loadPanels(guildId);
-
 				if (stored.status === 'error') return stored;
-
 				return {
 					status: 'conflict',
-					current: toTicketsConfig(patched.state, stored.panels, defaultColor)
+					current: toTicketsConfig(written.state, stored.panels, defaultColor)
 				};
 			}
-
-			const written = await savePanels(guildId, toPanelPayload(next.panels));
-
-			if (written.status === 'error') return written;
-
+			if (written.publicationFailures.length > 0)
+				toast.warning(
+					tCommon('publicationIncomplete', { count: written.publicationFailures.length }),
+					{
+						action: {
+							label: tCommon('retryPublication'),
+							onClick: () => {
+								void Promise.all(
+									written.publicationFailures.map((id) =>
+										republishPanel(guildId, 'tickets/panels', id)
+									)
+								).then((results) => {
+									const failed = results.filter((ok) => !ok).length;
+									if (failed > 0) toast.error(tCommon('publicationIncomplete', { count: failed }));
+									else toast.success(tCommon('publicationRecovered'));
+								});
+							}
+						}
+					}
+				);
 			return {
 				status: 'saved',
-				saved: toTicketsConfig(patched.state, written.panels, defaultColor)
+				saved: toTicketsConfig(written.state, written.data.panels, defaultColor)
 			};
 		},
-		[guildId, defaultColor]
+		[guildId, defaultColor, tCommon]
 	);
 
 	const form = useConfigDraft<TicketsConfig>(config, { save });
