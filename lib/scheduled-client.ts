@@ -37,11 +37,13 @@ export async function loadScheduled(guildId: string): Promise<ScheduledResult> {
 
 export async function saveScheduled(
 	guildId: string,
-	messages: readonly ScheduledMessagePayload[]
+	messages: readonly ScheduledMessagePayload[],
+	revision: string,
+	removedIds: readonly string[]
 ): Promise<ScheduledResult> {
 	return page(scheduledUrl(guildId), {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ messages })
+		body: JSON.stringify({ messages, revision, removedIds })
 	});
 }

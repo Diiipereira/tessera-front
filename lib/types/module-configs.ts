@@ -237,6 +237,8 @@ export type ScheduledMessage = {
 };
 
 export type ScheduledConfig = {
+	revision: string;
+	knownIds: string[];
 	enabled: boolean;
 	timezone: string;
 	messages: ScheduledMessage[];

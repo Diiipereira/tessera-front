@@ -71,6 +71,20 @@ export function ScheduledScreen({
 
 	const save = useCallback(
 		async (next: ScheduledConfig): Promise<SaveOutcome<ScheduledConfig>> => {
+			if (
+				next.messages.some((message) => next.knownIds.includes(message.id) && !sendable(message))
+			) {
+				return {
+					status: 'error',
+					failure: {
+						code: 'INVALID_SCHEDULE',
+						fallback: 'Complete the saved message before saving'
+					}
+				};
+			}
+			const removedIds = next.knownIds.filter(
+				(id) => !next.messages.some((message) => message.id === id)
+			);
 			const patched = await patchModule(guildId, 'scheduled', {
 				version: versionRef.current,
 				enabled: next.enabled,
@@ -92,9 +106,22 @@ export function ScheduledScreen({
 				};
 			}
 
-			const written = await saveScheduled(guildId, toSchedulePayload(next.messages));
+			const written = await saveScheduled(
+				guildId,
+				toSchedulePayload(next.messages),
+				next.revision,
+				removedIds
+			);
 
-			if (written.status === 'error') return written;
+			if (written.status === 'error') {
+				if (written.failure.code !== 'CONFIG_CONFLICT') return written;
+				const stored = await loadScheduled(guildId);
+				if (stored.status === 'error') return stored;
+				return {
+					status: 'conflict',
+					current: toScheduledConfig(patched.state, stored.page, defaultColor)
+				};
+			}
 
 			return {
 				status: 'saved',

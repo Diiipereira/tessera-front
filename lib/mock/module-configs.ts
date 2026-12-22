@@ -561,6 +561,8 @@ export const mockCustomCommandsConfig: CustomCommandsConfig = {
 };
 
 export const mockScheduledConfig: ScheduledConfig = {
+	revision: '',
+	knownIds: [],
 	enabled: true,
 	timezone: 'America/Sao_Paulo',
 	messages: [

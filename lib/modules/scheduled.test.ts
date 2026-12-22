@@ -48,6 +48,7 @@ const dto = (patch: Partial<ScheduledMessageDto> = {}): ScheduledMessageDto => (
 });
 
 const page = (messages: ScheduledMessageDto[] = [dto()]): ScheduledMessagesDto => ({
+	revision: 'revision',
 	messages,
 	timezone: 'America/Sao_Paulo'
 });

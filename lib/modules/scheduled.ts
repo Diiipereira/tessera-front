@@ -38,6 +38,7 @@ export type ScheduledMessageDto = {
 };
 
 export type ScheduledMessagesDto = {
+	revision: string;
 	messages: ScheduledMessageDto[];
 	timezone: string;
 };
@@ -97,6 +98,8 @@ export function toScheduledConfig(
 	return {
 		enabled: state.enabled,
 		timezone: page.timezone,
+		revision: page.revision,
+		knownIds: page.messages.map((message) => message.id),
 		messages: page.messages.map((message) => toScheduledMessage(message, defaultColor))
 	};
 }
