@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { EconomySkeleton } from '@/components/skeletons/EconomySkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadRoles } from '@/lib/guild-shape';
 import {
@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <EconomySkeleton />;
 
 	const [state, shop, ledger, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/economy`),
+		apiGet(`/guilds/${guildId}/modules/economy`, isGuildModule),
 		apiGet<{ items: ShopItemDto[] }>(`/guilds/${guildId}/economy/shop`),
 		apiGet<LedgerDto>(`/guilds/${guildId}/economy/transactions`),
 		loadRoles(guildId)

@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { LevelsSkeleton } from '@/components/skeletons/LevelsSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import {
@@ -32,7 +32,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <LevelsSkeleton />;
 
 	const [state, rewards, board, settings, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/levels`),
+		apiGet(`/guilds/${guildId}/modules/levels`, isGuildModule),
 		apiGet<{ rewards: LevelRewardDto[] }>(`/guilds/${guildId}/levels/rewards`),
 		apiGet<LeaderboardDto>(`/guilds/${guildId}/levels/leaderboard`),
 		apiGet<GuildSettingsDto>(`/guilds/${guildId}/settings`),

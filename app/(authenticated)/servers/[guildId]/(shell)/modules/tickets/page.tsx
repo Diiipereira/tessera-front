@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { TicketsSkeleton } from '@/components/skeletons/TicketsSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import {
@@ -33,7 +33,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <TicketsSkeleton />;
 
 	const [state, panels, open, settings, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/tickets`),
+		apiGet(`/guilds/${guildId}/modules/tickets`, isGuildModule),
 		apiGet<{ panels: TicketPanelDto[] }>(`/guilds/${guildId}/tickets/panels`),
 		apiGet<TicketsDto>(`/guilds/${guildId}/tickets?${ticketQuery(LIVE_STATUSES, 25)}`),
 		apiGet<GuildSettings>(`/guilds/${guildId}/settings`),

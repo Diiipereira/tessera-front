@@ -9,7 +9,7 @@ import { apiGet } from '@/lib/api';
 import type { AuthenticatedUserDto } from '@/lib/api-url';
 import { ApiUnreachableError, loadGuildAccess, loadGuilds, resolveGuild } from '@/lib/guild-access';
 import { toSessionUser } from '@/lib/guild-presentation';
-import { isSessionIdentity, isSessionList } from '@/lib/session-response';
+import { isSessionIdentity, isSessionList } from '@/lib/contracts/dashboard-v1';
 import { mockAccountPreferences, mockBotOnline, mockPlan } from '@/lib/mock';
 
 export default async function GuildLayout({

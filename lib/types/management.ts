@@ -129,11 +129,7 @@ export type AuditPage = {
 
 export type TeamRole = 'owner' | 'admin' | 'moderator' | 'viewer';
 
-export type GuildAccessDto = {
-	role: TeamRole;
-	canEditConfiguration: boolean;
-	canRemoveBot: boolean;
-};
+export type { GuildAccessDto } from '@/lib/contracts/dashboard-v1';
 
 export type BillingCycle = 'monthly' | 'yearly';
 

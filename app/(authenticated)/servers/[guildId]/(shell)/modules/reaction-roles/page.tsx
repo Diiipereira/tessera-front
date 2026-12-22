@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { ReactionRolesSkeleton } from '@/components/skeletons/ReactionRolesSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import { toReactionRolesConfig, type ReactionPanelDto } from '@/lib/modules/reaction-roles';
@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <ReactionRolesSkeleton />;
 
 	const [state, panels, settings, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/reaction-roles`),
+		apiGet(`/guilds/${guildId}/modules/reaction-roles`, isGuildModule),
 		apiGet<{ panels: ReactionPanelDto[] }>(`/guilds/${guildId}/reaction-roles`),
 		apiGet<GuildSettingsDto>(`/guilds/${guildId}/settings`),
 		loadChannels(guildId),

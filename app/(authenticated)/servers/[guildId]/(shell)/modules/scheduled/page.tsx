@@ -3,14 +3,10 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { ScheduledSkeleton } from '@/components/skeletons/ScheduledSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule, isScheduledMessages } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels } from '@/lib/guild-shape';
-import {
-	scheduledVariables,
-	toScheduledConfig,
-	type ScheduledMessagesDto
-} from '@/lib/modules/scheduled';
+import { scheduledVariables, toScheduledConfig } from '@/lib/modules/scheduled';
 import type { GuildSettingsDto } from '@/lib/types/management';
 import type { GuildPageProps } from '@/lib/types/page';
 import { ScheduledScreen } from './ScheduledScreen';
@@ -28,8 +24,8 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <ScheduledSkeleton />;
 
 	const [state, page, settings, channels] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/scheduled`),
-		apiGet<ScheduledMessagesDto>(`/guilds/${guildId}/scheduled`),
+		apiGet(`/guilds/${guildId}/modules/scheduled`, isGuildModule),
+		apiGet(`/guilds/${guildId}/scheduled`, isScheduledMessages),
 		apiGet<GuildSettingsDto>(`/guilds/${guildId}/settings`),
 		loadChannels(guildId)
 	]);

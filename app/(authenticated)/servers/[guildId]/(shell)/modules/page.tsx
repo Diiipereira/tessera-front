@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { ModulesSkeleton } from '@/components/skeletons/ModulesSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleListDto } from '@/lib/api-url';
+import { isGuildModuleList } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { toModuleSummaries, type ModuleCatalogDto } from '@/lib/modules/catalog';
 import type { GuildPageProps } from '@/lib/types/page';
@@ -32,7 +32,7 @@ async function Modules({ params, searchParams }: GuildPageProps) {
 
 	const [catalog, states] = await Promise.all([
 		apiGet<ModuleCatalogDto>('/modules'),
-		apiGet<GuildModuleListDto>(`/guilds/${guildId}/modules`)
+		apiGet(`/guilds/${guildId}/modules`, isGuildModuleList)
 	]);
 
 	if (catalog.status === 'unauthenticated' || states.status === 'unauthenticated')

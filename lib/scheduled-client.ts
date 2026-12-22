@@ -1,6 +1,7 @@
 import { apiBaseUrl } from '@/lib/api-url';
 import { failureFrom, unreachable, type ApiFailure, type ErrorBody } from '@/lib/api-errors';
 import type { ScheduledMessagePayload, ScheduledMessagesDto } from '@/lib/modules/scheduled';
+import { isScheduledMessages } from '@/lib/contracts/dashboard-v1';
 
 export type ScheduledResult =
 	{ status: 'ok'; page: ScheduledMessagesDto } | { status: 'error'; failure: ApiFailure };
@@ -28,7 +29,15 @@ async function page(url: string, init?: RequestInit): Promise<ScheduledResult> {
 
 	if (!response.ok) return { status: 'error', failure: await failureOf(response) };
 
-	return { status: 'ok', page: (await response.json()) as ScheduledMessagesDto };
+	const payload: unknown = await response.json().catch(() => null);
+	if (!isScheduledMessages(payload)) {
+		return {
+			status: 'error',
+			failure: { code: 'BAD_GATEWAY', fallback: 'Invalid schedule response' }
+		};
+	}
+
+	return { status: 'ok', page: payload };
 }
 
 export async function loadScheduled(guildId: string): Promise<ScheduledResult> {

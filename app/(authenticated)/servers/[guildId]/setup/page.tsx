@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { GuildAccessNotice } from '@/components/layout/GuildAccessNotice';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleListDto } from '@/lib/api-url';
+import { isGuildModuleList } from '@/lib/contracts/dashboard-v1';
 import {
 	ApiUnreachableError,
 	loadGuildAccess,
@@ -34,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ guildId: stri
 
 	const [settings, states, channels, roles] = await Promise.all([
 		apiGet<GuildSettingsDto>(`/guilds/${guildId}/settings`),
-		apiGet<GuildModuleListDto>(`/guilds/${guildId}/modules`),
+		apiGet(`/guilds/${guildId}/modules`, isGuildModuleList),
 		loadChannels(guildId),
 		loadRoles(guildId)
 	]);

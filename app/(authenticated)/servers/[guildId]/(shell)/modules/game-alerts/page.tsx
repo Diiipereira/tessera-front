@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { GameAlertsSkeleton } from '@/components/skeletons/GameAlertsSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import { toGameAlertsConfig } from '@/lib/modules/game-alerts';
@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <GameAlertsSkeleton />;
 
 	const [state, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/game-alerts`),
+		apiGet(`/guilds/${guildId}/modules/game-alerts`, isGuildModule),
 		loadChannels(guildId),
 		loadRoles(guildId)
 	]);

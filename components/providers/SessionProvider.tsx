@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { apiBaseUrl } from '@/lib/api-url';
-import { isSessionIdentity } from '@/lib/session-response';
+import { isSessionIdentity } from '@/lib/contracts/dashboard-v1';
 import { toSessionUser } from '@/lib/guild-presentation';
 import { readSignedInHint } from '@/lib/session-hint';
 import type { SessionUser } from '@/lib/types/session';

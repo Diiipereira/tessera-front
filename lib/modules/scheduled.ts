@@ -1,6 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 import type { GuildModuleStateDto } from '@/lib/api-url';
 import type { ChannelKind } from '@/lib/types/discord';
+import type { ScheduledMessageDto, ScheduledMessagesDto } from '@/lib/contracts/dashboard-v1';
 import type {
 	ScheduledConfig,
 	ScheduledMessage,
@@ -22,27 +23,7 @@ export const DEFAULT_TIME_OF_DAY = '09:00';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type ScheduledMessageDto = {
-	id: string;
-	name: string;
-	channelId: string;
-	kind: ScheduleKind;
-	runAt: string | null;
-	days: Weekday[];
-	timeOfDay: string;
-	enabled: boolean;
-	content: string;
-	embed: Record<string, unknown>;
-	timezone: string;
-	lastRunAt: string | null;
-	nextRunAt: string | null;
-};
-
-export type ScheduledMessagesDto = {
-	revision: string;
-	messages: ScheduledMessageDto[];
-	timezone: string;
-};
+export type { ScheduledMessageDto, ScheduledMessagesDto } from '@/lib/contracts/dashboard-v1';
 
 export type ScheduledMessagePayload = {
 	id: string | null;

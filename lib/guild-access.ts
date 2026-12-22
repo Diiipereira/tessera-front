@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiGet } from '@/lib/api';
 import type { GuildListDto } from '@/lib/api-url';
-import { isGuildDirectory } from '@/lib/session-response';
+import { isGuildAccess, isGuildDirectory } from '@/lib/contracts/dashboard-v1';
 import { toGuild } from '@/lib/guild-presentation';
 import type { Guild } from '@/lib/types/guild';
 import type { GuildAccessDto } from '@/lib/types/management';
@@ -38,19 +38,6 @@ export const loadGuilds = cache(async (): Promise<GuildDirectory> => {
 		available: result.data.available.map((guild) => toGuild(guild, false))
 	};
 });
-
-function isGuildAccess(value: unknown): value is GuildAccessDto {
-	if (typeof value !== 'object' || value === null) return false;
-	const access = value as Record<string, unknown>;
-	return (
-		(access.role === 'owner' ||
-			access.role === 'admin' ||
-			access.role === 'moderator' ||
-			access.role === 'viewer') &&
-		typeof access.canEditConfiguration === 'boolean' &&
-		typeof access.canRemoveBot === 'boolean'
-	);
-}
 
 export const loadGuildAccess = cache(async (guildId: string): Promise<GuildAccessDto | null> => {
 	const result = await apiGet(`/guilds/${guildId}/access`, isGuildAccess);

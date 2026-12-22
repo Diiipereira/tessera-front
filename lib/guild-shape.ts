@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiGet } from '@/lib/api';
-import type { GuildChannelDto, GuildChannelListDto, GuildRoleListDto } from '@/lib/api-url';
+import type { GuildChannelDto } from '@/lib/api-url';
+import { isGuildChannelList, isGuildRoleList } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError } from '@/lib/guild-access';
 import type { Channel, ChannelKind, Role } from '@/lib/types/discord';
 
@@ -50,12 +51,12 @@ export function toChannels(dtos: readonly GuildChannelDto[]): Channel[] {
 export const loadChannels = cache(async (guildId: string): Promise<Channel[]> => {
 	const path = `/guilds/${guildId}/channels`;
 
-	return toChannels(unwrap(await apiGet<GuildChannelListDto>(path), path).channels);
+	return toChannels(unwrap(await apiGet(path, isGuildChannelList), path).channels);
 });
 
 export const loadRoles = cache(async (guildId: string): Promise<Role[]> => {
 	const path = `/guilds/${guildId}/roles`;
-	const { roles } = unwrap(await apiGet<GuildRoleListDto>(path), path);
+	const { roles } = unwrap(await apiGet(path, isGuildRoleList), path);
 
 	return roles
 		.filter((role) => !role.everyone)

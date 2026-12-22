@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { AccountBar } from '@/components/layout/AccountBar';
 import { ApiUnreachableError } from '@/lib/guild-access';
-import { isGuildDirectory, isSessionIdentity } from '@/lib/session-response';
+import { isGuildDirectory, isSessionIdentity } from '@/lib/contracts/dashboard-v1';
 import { apiGet } from '@/lib/api';
 import type { AuthenticatedUserDto, GuildListDto } from '@/lib/api-url';
 import { toGuild, toSessionUser } from '@/lib/guild-presentation';

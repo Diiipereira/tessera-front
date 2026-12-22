@@ -1,4 +1,5 @@
 import { apiBaseUrl, type GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { failureFrom, unreachable, type ApiFailure, type ErrorBody } from '@/lib/api-errors';
 
 export type ModuleWriteResult =
@@ -26,16 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isModuleState(value: unknown, moduleKey: string): value is GuildModuleStateDto {
-	return (
-		isRecord(value) &&
-		value.key === moduleKey &&
-		typeof value.enabled === 'boolean' &&
-		typeof value.configured === 'boolean' &&
-		isRecord(value.config) &&
-		typeof value.version === 'number' &&
-		Number.isSafeInteger(value.version) &&
-		value.version >= 0
-	);
+	return isGuildModule(value) && value.key === moduleKey;
 }
 
 export async function republishPanel(
@@ -59,7 +51,8 @@ export async function saveModuleResource<T>(
 	moduleKey: string,
 	path: string,
 	module: ModulePatchBody,
-	data: Record<string, unknown>
+	data: Record<string, unknown>,
+	isExpected?: (value: unknown) => value is T
 ): Promise<ModuleResourceResult<T>> {
 	try {
 		const response = await fetch(`${apiBaseUrl()}/guilds/${guildId}/${path}`, {
@@ -70,7 +63,11 @@ export async function saveModuleResource<T>(
 		});
 		if (response.ok) {
 			const saved: unknown = await response.json().catch(() => null);
-			if (!isRecord(saved) || !isModuleState(saved.state, moduleKey))
+			if (
+				!isRecord(saved) ||
+				!isModuleState(saved.state, moduleKey) ||
+				(isExpected && !isExpected(saved))
+			)
 				return { status: 'error', failure: invalidModuleResponse };
 			const failures = saved.publicationFailures;
 			return {

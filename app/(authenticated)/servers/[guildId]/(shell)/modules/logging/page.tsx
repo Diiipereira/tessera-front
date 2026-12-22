@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { LoggingSkeleton } from '@/components/skeletons/LoggingSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import { toLoggingConfig, type LogDestinationDto } from '@/lib/modules/logging';
@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <LoggingSkeleton />;
 
 	const [state, routes, channels, roles, preview, settings] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/logging`),
+		apiGet(`/guilds/${guildId}/modules/logging`, isGuildModule),
 		apiGet<{ events: LogDestinationDto[] }>(`/guilds/${guildId}/logging`),
 		loadChannels(guildId),
 		loadRoles(guildId),

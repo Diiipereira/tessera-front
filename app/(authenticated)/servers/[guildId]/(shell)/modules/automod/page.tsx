@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { AutoModSkeleton } from '@/components/skeletons/AutoModSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import { toAutoModConfig, type AutomodRuleDto } from '@/lib/modules/automod';
@@ -23,7 +23,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <AutoModSkeleton />;
 
 	const [state, rules, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/automod`),
+		apiGet(`/guilds/${guildId}/modules/automod`, isGuildModule),
 		apiGet<{ rules: AutomodRuleDto[] }>(`/guilds/${guildId}/automod`),
 		loadChannels(guildId),
 		loadRoles(guildId)

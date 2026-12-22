@@ -21,6 +21,7 @@ import { deepEqual, useConfigDraft, type SaveOutcome } from '@/lib/hooks/useConf
 import { useThrownFailure } from '@/lib/hooks/useApiFailure';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
 import { saveModuleResource } from '@/lib/module-client';
+import { isScheduledMessages } from '@/lib/contracts/dashboard-v1';
 import { loadScheduled } from '@/lib/scheduled-client';
 import {
 	MAX_SCHEDULED_MESSAGES,
@@ -107,14 +108,13 @@ export function ScheduledScreen({
 			const removedIds = next.knownIds.filter(
 				(id) => !next.messages.some((message) => message.id === id)
 			);
-			const written = await saveModuleResource<
-				Extract<Awaited<ReturnType<typeof loadScheduled>>, { status: 'ok' }>['page']
-			>(
+			const written = await saveModuleResource(
 				guildId,
 				'scheduled',
 				'scheduled',
 				{ version: versionRef.current, enabled: next.enabled, config: {} },
-				{ messages, revision: next.revision, removedIds }
+				{ messages, revision: next.revision, removedIds },
+				isScheduledMessages
 			);
 			if (written.status === 'error') return written;
 			versionRef.current = written.state.version;

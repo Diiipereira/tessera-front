@@ -1,0 +1,45 @@
+{
+	"identity": {
+		"id": "123456789012345678",
+		"username": "example",
+		"globalName": null,
+		"avatarHash": null,
+		"locale": "pt-BR",
+		"isPlatformStaff": false
+	},
+	"access": {
+		"role": "viewer",
+		"canEditConfiguration": false,
+		"canRemoveBot": false
+	},
+	"module": {
+		"key": "future-module",
+		"enabled": true,
+		"configured": true,
+		"config": {
+			"extensions": []
+		},
+		"version": 2
+	},
+	"scheduled": {
+		"revision": "0000000000000000000000000000000000000000000000000000000000000000",
+		"timezone": "America/Sao_Paulo",
+		"messages": [
+			{
+				"id": "c47dd576-353e-4d22-a294-f00b1cd91246",
+				"name": "Example announcement",
+				"channelId": "345678901234567890",
+				"kind": "once",
+				"runAt": "2026-12-28T12:00:00.000Z",
+				"days": [],
+				"timeOfDay": "09:00",
+				"enabled": true,
+				"content": "Upcoming event",
+				"embed": {},
+				"timezone": "America/Sao_Paulo",
+				"lastRunAt": null,
+				"nextRunAt": "2026-12-28T12:00:00.000Z"
+			}
+		]
+	}
+}

@@ -1,14 +1,8 @@
 import type { AccountSession, SessionDeviceKind } from '@/lib/types/account';
 
-export type SessionSummaryDto = {
-	id: string;
-	current: boolean;
-	createdAt: string;
-	lastSeenAt: string;
-	expiresAt: string;
-	ip: string | null;
-	userAgent: string | null;
-};
+import type { SessionSummaryDto } from '@/lib/contracts/dashboard-v1';
+
+export type { SessionSummaryDto } from '@/lib/contracts/dashboard-v1';
 
 const MOBILE = /android|iphone|ipad|ipod|mobile|windows phone/i;
 

@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { WelcomeSkeleton } from '@/components/skeletons/WelcomeSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import { toWelcomeConfig, welcomeVariables } from '@/lib/modules/welcome';
@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <WelcomeSkeleton />;
 
 	const [state, settings, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/welcome`),
+		apiGet(`/guilds/${guildId}/modules/welcome`, isGuildModule),
 		apiGet<GuildSettingsDto>(`/guilds/${guildId}/settings`),
 		loadChannels(guildId),
 		loadRoles(guildId)

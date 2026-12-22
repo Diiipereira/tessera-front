@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { MembersSkeleton } from '@/components/skeletons/MembersSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule, type GuildModuleStateDto } from '@/lib/contracts/dashboard-v1';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadRoles } from '@/lib/guild-shape';
 import { blankMemberQuery, toMembers, toSearchParams, type MemberListDto } from '@/lib/members';
@@ -31,8 +31,8 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	const listing = `/guilds/${guildId}/members?${toSearchParams(blankMemberQuery).toString()}`;
 	const [members, economy, levels, roles] = await Promise.all([
 		apiGet<MemberListDto>(listing),
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/economy`),
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/levels`),
+		apiGet(`/guilds/${guildId}/modules/economy`, isGuildModule),
+		apiGet(`/guilds/${guildId}/modules/levels`, isGuildModule),
 		loadRoles(guildId)
 	]);
 

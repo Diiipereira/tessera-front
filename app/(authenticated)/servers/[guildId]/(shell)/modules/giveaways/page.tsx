@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { GiveawaysSkeleton } from '@/components/skeletons/GiveawaysSkeleton';
 import { apiGet } from '@/lib/api';
-import type { GuildModuleStateDto } from '@/lib/api-url';
+import { isGuildModule } from '@/lib/contracts/dashboard-v1';
 import { giveawayQuery } from '@/lib/giveaways-client';
 import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }: GuildPageProps) {
 	if (query.state === 'loading') return <GiveawaysSkeleton />;
 
 	const [state, page, channels, roles] = await Promise.all([
-		apiGet<GuildModuleStateDto>(`/guilds/${guildId}/modules/giveaways`),
+		apiGet(`/guilds/${guildId}/modules/giveaways`, isGuildModule),
 		apiGet<GiveawaysDto>(`/guilds/${guildId}/giveaways?${giveawayQuery([], 50)}`),
 		loadChannels(guildId),
 		loadRoles(guildId)
