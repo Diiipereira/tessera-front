@@ -1,4 +1,9 @@
-export const LOGIN_ERROR_KINDS = ['access_denied', 'session_expired', 'unknown'] as const;
+export const LOGIN_ERROR_KINDS = [
+	'access_denied',
+	'account_unavailable',
+	'session_expired',
+	'unknown'
+] as const;
 
 export type LoginErrorKind = (typeof LOGIN_ERROR_KINDS)[number];
 

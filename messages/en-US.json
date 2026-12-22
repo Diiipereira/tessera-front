@@ -500,6 +500,10 @@
 				"title": "You declined the Discord prompt",
 				"body": "Nothing was shared. Authorize the app to continue, or close this tab."
 			},
+			"account_unavailable": {
+				"title": "This account cannot sign in",
+				"body": "Try another Discord account or contact support if you believe this is an error."
+			},
 			"session_expired": {
 				"title": "Your session expired",
 				"body": "You were away for a while, so we ended the sign-in for safety. Start again."

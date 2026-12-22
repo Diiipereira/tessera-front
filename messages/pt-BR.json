@@ -500,6 +500,10 @@
 				"title": "Você recusou o pedido do Discord",
 				"body": "Nada foi compartilhado. Autorize o aplicativo para continuar, ou feche esta aba."
 			},
+			"account_unavailable": {
+				"title": "Esta conta não pode entrar",
+				"body": "Use outra conta do Discord ou fale com o suporte se acreditar que houve um erro."
+			},
 			"session_expired": {
 				"title": "Sua sessão expirou",
 				"body": "Você ficou um tempo fora, então encerramos o login por segurança. Comece de novo."

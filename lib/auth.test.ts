@@ -10,6 +10,7 @@ describe('loginErrorFor', () => {
 
 	it('keeps the kind the URL named, so the screen can name the cause', () => {
 		expect(loginErrorFor('access_denied')).toBe('access_denied');
+		expect(loginErrorFor('account_unavailable')).toBe('account_unavailable');
 		expect(loginErrorFor('session_expired')).toBe('session_expired');
 	});
 
