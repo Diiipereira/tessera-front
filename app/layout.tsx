@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { NavigationBlockerProvider } from '@/components/providers/NavigationBlocker';
@@ -59,14 +58,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 				<script dangerouslySetInnerHTML={{ __html: PRE_PAINT }} />
 			</head>
 			<body>
-				<NextIntlClientProvider>
-					<ThemeProvider>
-						<TooltipProvider delayDuration={400} disableHoverableContent>
-							<NavigationBlockerProvider>{children}</NavigationBlockerProvider>
-						</TooltipProvider>
-						<Toaster />
-					</ThemeProvider>
-				</NextIntlClientProvider>
+				<ThemeProvider>
+					<TooltipProvider delayDuration={400} disableHoverableContent>
+						<NavigationBlockerProvider>{children}</NavigationBlockerProvider>
+					</TooltipProvider>
+					<Toaster />
+				</ThemeProvider>
 			</body>
 		</html>
 	);

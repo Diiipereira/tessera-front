@@ -12,6 +12,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test": "vitest run",
+		"test:smoke": "node --test tests/smoke/public-pages.mjs",
 		"test:watch": "vitest"
 	},
 	"dependencies": {
