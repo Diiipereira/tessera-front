@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigationHold } from '@/components/providers/navigation-blocker-context';
+import { useGuildAccess } from '@/components/providers/guild-access-context';
 import type { ApiFailure } from '@/lib/api-errors';
 
 export type SaveState = 'idle' | 'saving' | 'conflict';
@@ -89,6 +90,7 @@ export function useConfigDraft<T extends object>(
 	const conflictArmed = useRef(false);
 	const theirs = useRef<T | null>(null);
 	const write = options.save;
+	const readOnly = useGuildAccess()?.canEditConfiguration === false;
 	const lock = options.lockDuringSave ?? false;
 	const saving = useRef(false);
 
@@ -97,7 +99,7 @@ export function useConfigDraft<T extends object>(
 		[draft, saved]
 	);
 
-	const unsaved = changedKeys.length > 0 || state === 'conflict';
+	const unsaved = !readOnly && (changedKeys.length > 0 || state === 'conflict');
 	const holdId = useId();
 	const { hold, release } = useNavigationHold();
 
@@ -126,18 +128,18 @@ export function useConfigDraft<T extends object>(
 
 	const set = useCallback(
 		<K extends keyof T>(key: K, value: T[K]) => {
-			if (lock && saving.current) return;
+			if (readOnly || (lock && saving.current)) return;
 			setDraft((current) => ({ ...current, [key]: value }));
 		},
-		[lock]
+		[lock, readOnly]
 	);
 
 	const patch = useCallback(
 		(values: Partial<T>) => {
-			if (lock && saving.current) return;
+			if (readOnly || (lock && saving.current)) return;
 			setDraft((current) => ({ ...current, ...values }));
 		},
-		[lock]
+		[lock, readOnly]
 	);
 
 	const discard = useCallback(() => {
@@ -147,6 +149,8 @@ export function useConfigDraft<T extends object>(
 	}, [saved]);
 
 	const save = useCallback(async (): Promise<SaveState> => {
+		if (readOnly)
+			throw new ConfigSaveError({ code: 'FORBIDDEN', fallback: 'Configuration is read-only' });
 		if (saving.current) return 'saving';
 		saving.current = true;
 		setState('saving');
@@ -178,7 +182,7 @@ export function useConfigDraft<T extends object>(
 		} finally {
 			saving.current = false;
 		}
-	}, [draft, write]);
+	}, [draft, readOnly, write]);
 
 	const resolveConflict = useCallback(
 		(choice: ConflictChoice) => {

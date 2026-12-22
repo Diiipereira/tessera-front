@@ -19,10 +19,17 @@ type ModuleCardProps = {
 	module: ModuleSummary;
 	guildId: string;
 	busy?: boolean;
+	readOnly?: boolean;
 	onToggle: (id: ModuleSummary['id'], enabled: boolean) => void;
 };
 
-export function ModuleCard({ module, guildId, busy = false, onToggle }: ModuleCardProps) {
+export function ModuleCard({
+	module,
+	guildId,
+	busy = false,
+	readOnly = false,
+	onToggle
+}: ModuleCardProps) {
 	const t = useTranslations('catalog');
 	const names = useTranslations('nav');
 	const Icon = moduleIcons[module.id];
@@ -48,7 +55,7 @@ export function ModuleCard({ module, guildId, busy = false, onToggle }: ModuleCa
 					<Switch
 						checked={module.status === 'active'}
 						aria-label={t('enable', { name })}
-						disabled={busy || unconfigured}
+						disabled={readOnly || busy || unconfigured}
 						onCheckedChange={(next) => {
 							onToggle(module.id, next);
 						}}
@@ -66,7 +73,7 @@ export function ModuleCard({ module, guildId, busy = false, onToggle }: ModuleCa
 					href={href}
 					className="flex items-center gap-1 text-body-sm text-link no-underline hover:text-link-hover"
 				>
-					{t('configure')}
+					{t(readOnly ? 'view' : 'configure')}
 					<ArrowRight className="size-3.5" aria-hidden="true" />
 				</Link>
 			</div>

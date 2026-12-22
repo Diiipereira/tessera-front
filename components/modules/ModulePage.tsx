@@ -2,6 +2,8 @@
 
 import { ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { GuildAccessNotice } from '@/components/layout/GuildAccessNotice';
+import { useGuildAccess } from '@/components/providers/guild-access-context';
 import { Link } from '@/components/ui/Link';
 import type { ReactNode } from 'react';
 import { Switch } from '@/components/ui/Switch';
@@ -18,6 +20,8 @@ type ModulePageProps = {
 	enabled: boolean;
 	onEnabledChange: (enabled: boolean) => void;
 	headerAction?: ReactNode;
+	viewAction?: ReactNode;
+	readOnlyNavigation?: ReactNode;
 	aside?: ReactNode;
 	saveBar?: ReactNode;
 	children: ReactNode;
@@ -32,6 +36,8 @@ export function ModulePage({
 	enabled,
 	onEnabledChange,
 	headerAction,
+	viewAction,
+	readOnlyNavigation,
 	aside,
 	saveBar,
 	editingLocked = false,
@@ -39,6 +45,8 @@ export function ModulePage({
 }: ModulePageProps) {
 	const t = useTranslations('modules');
 	const locale = toLocale(useLocale());
+	const access = useGuildAccess();
+	const readOnly = access?.canEditConfiguration === false;
 
 	return (
 		<div className="flex min-h-full w-full flex-col p-6 sm:p-8">
@@ -53,7 +61,8 @@ export function ModulePage({
 				</div>
 
 				<div className="flex shrink-0 items-center gap-4">
-					{headerAction}
+					{viewAction}
+					{readOnly ? null : headerAction}
 					<Link
 						href={docsHref(locale, `modules/${moduleId}`)}
 						className="relative flex items-center gap-1 text-body-sm text-link no-underline before:absolute before:inset-x-0 before:-inset-y-0.5 before:content-[''] hover:text-link-hover"
@@ -63,14 +72,22 @@ export function ModulePage({
 					</Link>
 					<Switch
 						checked={enabled}
-						disabled={editingLocked}
+						disabled={editingLocked || readOnly}
 						onCheckedChange={onEnabledChange}
 						label={enabled ? t('enabled') : t('disabled')}
 					/>
 				</div>
 			</header>
 
-			<div
+			{readOnly ? (
+				<div className="mt-6 flex flex-col gap-4">
+					<GuildAccessNotice role={access.role} />
+					{readOnlyNavigation}
+				</div>
+			) : null}
+
+			<fieldset
+				disabled={readOnly}
 				className={cn(
 					'mt-6 flex-1 gap-6',
 					aside ? 'grid xl:grid-cols-[minmax(0,1fr)_440px]' : 'flex flex-col'
@@ -85,9 +102,9 @@ export function ModulePage({
 				</div>
 
 				{aside ? <aside className="min-w-0 xl:sticky xl:top-6 xl:self-start">{aside}</aside> : null}
-			</div>
+			</fieldset>
 
-			{saveBar}
+			{readOnly ? null : saveBar}
 		</div>
 	);
 }

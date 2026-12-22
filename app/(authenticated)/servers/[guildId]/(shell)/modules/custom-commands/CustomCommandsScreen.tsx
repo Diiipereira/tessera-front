@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { RolePicker } from '@/components/discord/RolePicker';
 import { DiscordPreview } from '@/components/modules/DiscordPreview';
 import { MessageComposer } from '@/components/modules/MessageComposer';
+import { ConfigItemPicker } from '@/components/modules/ConfigItemPicker';
 import { ModulePage } from '@/components/modules/ModulePage';
 import { SaveBar } from '@/components/modules/SaveBar';
 import { SettingsSection } from '@/components/modules/SettingsSection';
@@ -104,6 +105,9 @@ export function CustomCommandsScreen({ config, roles, variables }: CustomCommand
 
 	return (
 		<ModulePage
+			readOnlyNavigation={
+				<ConfigItemPicker items={draft.commands} selected={selectedId} onSelect={setSelectedId} />
+			}
 			moduleId="custom-commands"
 			icon={Terminal}
 			title={t('title')}

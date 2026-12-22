@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { EmbedWorkshopSkeleton } from '@/components/skeletons/EmbedWorkshopSkeleton';
+import { GuildAccessNotice } from '@/components/layout/GuildAccessNotice';
 import { apiGet } from '@/lib/api';
-import { ApiUnreachableError, resolveGuild } from '@/lib/guild-access';
+import { ApiUnreachableError, loadGuildAccess, resolveGuild } from '@/lib/guild-access';
 import { loadChannels } from '@/lib/guild-shape';
 import type { GuildPageProps } from '@/lib/types/page';
 import type { GuildSettingsDto } from '@/lib/types/management';
@@ -18,6 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ params, searchParams }: GuildPageProps) {
 	const [{ guildId }, query] = await Promise.all([params, searchParams]);
 	await resolveGuild(guildId);
+	const access = await loadGuildAccess(guildId);
+	if (!access?.canEditConfiguration) return <GuildAccessNotice className="m-6" />;
 
 	if (query.state === 'loading') return <EmbedWorkshopSkeleton />;
 

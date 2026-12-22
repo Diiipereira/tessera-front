@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { ChannelPicker } from '@/components/discord/ChannelPicker';
 import { MessageComposer } from '@/components/modules/MessageComposer';
 import { MessagePreview } from '@/components/modules/MessagePreview';
+import { ConfigItemPicker } from '@/components/modules/ConfigItemPicker';
 import { ModulePage } from '@/components/modules/ModulePage';
 import { SaveBar } from '@/components/modules/SaveBar';
 import { SettingsSection } from '@/components/modules/SettingsSection';
@@ -188,6 +189,9 @@ export function ScheduledScreen({
 	return (
 		<ModulePage
 			editingLocked={form.state === 'saving'}
+			readOnlyNavigation={
+				<ConfigItemPicker items={draft.messages} selected={selectedId} onSelect={setSelectedId} />
+			}
 			moduleId="scheduled"
 			icon={CalendarClock}
 			title={t('title')}

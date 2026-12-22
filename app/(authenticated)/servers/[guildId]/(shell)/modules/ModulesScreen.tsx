@@ -4,6 +4,8 @@ import { PackageSearch } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { GuildAccessNotice } from '@/components/layout/GuildAccessNotice';
+import { useGuildAccess } from '@/components/providers/guild-access-context';
 import { ModuleCard } from '@/components/modules/ModuleCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -30,6 +32,8 @@ type ModulesScreenProps = {
 
 export function ModulesScreen({ modules, guildId }: ModulesScreenProps) {
 	const t = useTranslations('modulesList');
+	const access = useGuildAccess();
+	const readOnly = access?.canEditConfiguration === false;
 	const describe = useApiFailure();
 	const catalog = useTranslations('catalog');
 	const names = useTranslations('nav');
@@ -57,7 +61,7 @@ export function ModulesScreen({ modules, guildId }: ModulesScreenProps) {
 	async function toggle(id: ModuleId, enabled: boolean) {
 		const current = items.find((module) => module.id === id);
 
-		if (current === undefined || saving !== null) return;
+		if (readOnly || current === undefined || saving !== null) return;
 
 		setSaving(id);
 		replace(id, { status: enabled ? 'active' : 'off' });
@@ -134,6 +138,7 @@ export function ModulesScreen({ modules, guildId }: ModulesScreenProps) {
 				</div>
 			</div>
 
+			{readOnly ? <GuildAccessNotice role={access.role} className="mt-6" /> : null}
 			<div className="mt-8">
 				{matches.length === 0 ? (
 					<EmptyState
@@ -149,6 +154,7 @@ export function ModulesScreen({ modules, guildId }: ModulesScreenProps) {
 								module={module}
 								guildId={guildId}
 								busy={saving !== null}
+								readOnly={readOnly}
 								onToggle={(id, next) => {
 									void toggle(id, next);
 								}}

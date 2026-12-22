@@ -9,6 +9,7 @@ import { RolePicker } from '@/components/discord/RolePicker';
 import { Avatar } from '@/components/layout/Avatar';
 import { DiscordPreview } from '@/components/modules/DiscordPreview';
 import { MessageComposer } from '@/components/modules/MessageComposer';
+import { ConfigItemPicker } from '@/components/modules/ConfigItemPicker';
 import { ModulePage } from '@/components/modules/ModulePage';
 import { SaveBar } from '@/components/modules/SaveBar';
 import { SettingsSection } from '@/components/modules/SettingsSection';
@@ -214,6 +215,11 @@ export function TicketsScreen({
 	return (
 		<ModulePage
 			editingLocked={form.state === 'saving'}
+			readOnlyNavigation={
+				tab === 'panels' ? (
+					<ConfigItemPicker items={draft.panels} selected={selectedId} onSelect={setSelectedId} />
+				) : null
+			}
 			moduleId="tickets"
 			icon={Ticket}
 			title={t('title')}
@@ -222,7 +228,7 @@ export function TicketsScreen({
 			onEnabledChange={(next) => {
 				form.set('enabled', next);
 			}}
-			headerAction={
+			viewAction={
 				<SegmentedControl
 					options={[
 						{ value: 'panels', label: t('tabPanels'), count: draft.panels.length },

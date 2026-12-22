@@ -659,9 +659,24 @@
 		"openDatetime": "Open the date and time picker",
 		"noChannelMatch": "No channel matches “{query}”."
 	},
+	"guildAccess": {
+		"viewItem": "View item",
+		"unnamedItem": "Unnamed item",
+		"denied": "Access denied",
+		"deniedBody": "Your current role does not allow access to this page.",
+		"readOnly": "Read-only access",
+		"readOnlyBody": "Your role ({role}) can view these settings. Only an administrator or the owner can edit them.",
+		"roles": {
+			"owner": "Owner",
+			"admin": "Administrator",
+			"moderator": "Moderator",
+			"viewer": "Viewer"
+		}
+	},
 	"catalog": {
 		"enable": "Enable {name}",
 		"configure": "Configure",
+		"view": "View",
 		"categories": {
 			"all": "All",
 			"engagement": "Engagement",

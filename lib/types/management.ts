@@ -129,6 +129,12 @@ export type AuditPage = {
 
 export type TeamRole = 'owner' | 'admin' | 'moderator' | 'viewer';
 
+export type GuildAccessDto = {
+	role: TeamRole;
+	canEditConfiguration: boolean;
+	canRemoveBot: boolean;
+};
+
 export type BillingCycle = 'monthly' | 'yearly';
 
 export type InvoiceStatus = 'paid' | 'open' | 'refunded';

@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
+import { GuildAccessNotice } from '@/components/layout/GuildAccessNotice';
 import { apiGet } from '@/lib/api';
 import type { GuildModuleListDto } from '@/lib/api-url';
-import { ApiUnreachableError, lookupGuild, resolveGuild } from '@/lib/guild-access';
+import {
+	ApiUnreachableError,
+	loadGuildAccess,
+	lookupGuild,
+	resolveGuild
+} from '@/lib/guild-access';
 import { loadChannels, loadRoles } from '@/lib/guild-shape';
 import { toSetupModules } from '@/lib/setup';
 import type { GuildSettingsDto } from '@/lib/types/management';
@@ -23,6 +29,8 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ guildId: string }> }) {
 	const { guildId } = await params;
 	const guild = await resolveGuild(guildId);
+	const access = await loadGuildAccess(guildId);
+	if (!access?.canEditConfiguration) return <GuildAccessNotice className="m-6" />;
 
 	const [settings, states, channels, roles] = await Promise.all([
 		apiGet<GuildSettingsDto>(`/guilds/${guildId}/settings`),

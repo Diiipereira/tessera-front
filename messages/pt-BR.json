@@ -659,9 +659,24 @@
 		"openDatetime": "Abrir o seletor de data e horário",
 		"noChannelMatch": "Nenhum canal corresponde a “{query}”."
 	},
+	"guildAccess": {
+		"viewItem": "Consultar item",
+		"unnamedItem": "Item sem nome",
+		"denied": "Acesso negado",
+		"deniedBody": "Seu papel atual não dá acesso a esta página.",
+		"readOnly": "Somente leitura",
+		"readOnlyBody": "Seu papel ({role}) pode consultar estas configurações. A edição é restrita a administradores e ao dono.",
+		"roles": {
+			"owner": "Dono",
+			"admin": "Administrador",
+			"moderator": "Moderador",
+			"viewer": "Visualizador"
+		}
+	},
 	"catalog": {
 		"enable": "Ligar {name}",
 		"configure": "Configurar",
+		"view": "Ver",
 		"categories": {
 			"all": "Todos",
 			"engagement": "Engajamento",

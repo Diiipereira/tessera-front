@@ -7,6 +7,8 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/management/ConfirmDialog';
 import { PageHeader } from '@/components/management/PageHeader';
+import { GuildAccessNotice } from '@/components/layout/GuildAccessNotice';
+import { useGuildAccess } from '@/components/providers/guild-access-context';
 import { SaveBar } from '@/components/modules/SaveBar';
 import { SettingsSection } from '@/components/modules/SettingsSection';
 import { Badge } from '@/components/ui/Badge';
@@ -43,6 +45,9 @@ export function SettingsScreen({
 	botAvatarUrl
 }: SettingsScreenProps) {
 	const t = useTranslations('settings');
+	const access = useGuildAccess();
+	const readOnly = access?.canEditConfiguration === false;
+	const canRemove = access?.canRemoveBot !== false;
 	const describe = useApiFailure();
 	const explain = useThrownFailure();
 	const localeNames = useTranslations('locales');
@@ -71,6 +76,7 @@ export function SettingsScreen({
 
 	const sendAvatar = useCallback(
 		async (botAvatar: string | null): Promise<void> => {
+			if (readOnly) return;
 			setSendingAvatar(true);
 
 			const result = await patchSettings(guildId, { botAvatar });
@@ -89,7 +95,7 @@ export function SettingsScreen({
 			}
 			toast.success(t(botAvatar === null ? 'appearance.avatarRemoved' : 'appearance.avatarSaved'));
 		},
-		[guildId, t, describe]
+		[guildId, t, describe, readOnly]
 	);
 
 	const chooseAvatar = useCallback(
@@ -119,6 +125,7 @@ export function SettingsScreen({
 	);
 
 	const leave = useCallback(() => {
+		if (!canRemove) return;
 		setRemoving(true);
 
 		void removeBot(guildId).then(
@@ -140,12 +147,13 @@ export function SettingsScreen({
 				toast.error(t('danger.removeFailed'), { description: explain(error) });
 			}
 		);
-	}, [guildId, guildName, router, t, describe, explain]);
+	}, [guildId, guildName, router, t, describe, explain, canRemove]);
 
 	const [confirmingReset, setConfirmingReset] = useState(false);
 	const [resetting, setResetting] = useState(false);
 
 	const wipe = useCallback(() => {
+		if (readOnly) return;
 		setResetting(true);
 
 		void resetAllModules(guildId).then(
@@ -167,7 +175,7 @@ export function SettingsScreen({
 				toast.error(t('danger.resetFailed'), { description: explain(error) });
 			}
 		);
-	}, [guildId, router, t, describe, explain]);
+	}, [guildId, router, t, describe, explain, readOnly]);
 
 	return (
 		<div className="flex min-h-full w-full flex-col p-6 sm:p-8">
@@ -176,7 +184,8 @@ export function SettingsScreen({
 				description={t('description', { brand: BRAND.name, guild: guildName })}
 			/>
 
-			<div className="mt-6 flex flex-1 flex-col gap-6">
+			{readOnly ? <GuildAccessNotice role={access.role} className="mt-6" /> : null}
+			<fieldset disabled={readOnly} className="mt-6 flex min-w-0 flex-1 flex-col gap-6">
 				<SettingsSection title={t('language.title')} description={t('language.description')}>
 					<div className="grid gap-4 sm:grid-cols-2">
 						<Field label={t('language.serverLanguage')} hint={t('language.serverLanguageHint')}>
@@ -364,28 +373,30 @@ export function SettingsScreen({
 						}
 					/>
 
-					<ActionRow
-						title={t('danger.removeTitle', { brand: BRAND.name, guild: guildName })}
-						body={t('danger.removeBody')}
-						action={
-							<Button
-								variant="danger"
-								size="sm"
-								loading={removing}
-								onClick={() => {
-									setConfirmingRemoval(true);
-								}}
-							>
-								<Trash2 aria-hidden="true" />
-								{t('danger.remove')}
-							</Button>
-						}
-					/>
+					{canRemove ? (
+						<ActionRow
+							title={t('danger.removeTitle', { brand: BRAND.name, guild: guildName })}
+							body={t('danger.removeBody')}
+							action={
+								<Button
+									variant="danger"
+									size="sm"
+									loading={removing}
+									onClick={() => {
+										setConfirmingRemoval(true);
+									}}
+								>
+									<Trash2 aria-hidden="true" />
+									{t('danger.remove')}
+								</Button>
+							}
+						/>
+					) : null}
 				</SettingsSection>
-			</div>
+			</fieldset>
 
 			<ConfirmDialog
-				open={confirmingRemoval}
+				open={canRemove && confirmingRemoval}
 				onOpenChange={setConfirmingRemoval}
 				title={t('danger.confirmTitle', { brand: BRAND.name, guild: guildName })}
 				description={t('danger.confirmDescription')}
@@ -397,7 +408,7 @@ export function SettingsScreen({
 			</ConfirmDialog>
 
 			<ConfirmDialog
-				open={confirmingReset}
+				open={!readOnly && confirmingReset}
 				onOpenChange={setConfirmingReset}
 				title={t('danger.resetConfirmTitle', { guild: guildName })}
 				description={t('danger.resetConfirmDescription')}
@@ -408,23 +419,25 @@ export function SettingsScreen({
 				<p className="text-body-sm text-text-muted">{t('danger.resetConfirmBody')}</p>
 			</ConfirmDialog>
 
-			<SaveBar
-				dirty={form.dirty}
-				changedCount={form.changedCount}
-				state={form.state}
-				onDiscard={form.discard}
-				onSave={() => {
-					void form.save().then(
-						(state) => {
-							if (state === 'idle') toast.success(t('saved'));
-						},
-						(error: unknown) => {
-							toast.error(t('saveFailed'), { description: explain(error) });
-						}
-					);
-				}}
-				onResolveConflict={form.resolveConflict}
-			/>
+			{readOnly ? null : (
+				<SaveBar
+					dirty={form.dirty}
+					changedCount={form.changedCount}
+					state={form.state}
+					onDiscard={form.discard}
+					onSave={() => {
+						void form.save().then(
+							(state) => {
+								if (state === 'idle') toast.success(t('saved'));
+							},
+							(error: unknown) => {
+								toast.error(t('saveFailed'), { description: explain(error) });
+							}
+						);
+					}}
+					onResolveConflict={form.resolveConflict}
+				/>
+			)}
 		</div>
 	);
 }
